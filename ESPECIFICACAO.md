@@ -165,7 +165,7 @@ Botão clicável com `border`, `rounded`, `p-1.5`, fundo pastel por departamento
   1. **"Receber link por e-mail"**: campo E-mail; envia o e-mail de redefinição do Firebase (`sendPasswordResetEmail`) e mostra "Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha."
   2. **"Pedir ajuda ao administrador"**: campos E-mail e Mensagem (opcional, até 300); grava em `passwordHelp` e mostra "Pedido enviado. O administrador vai entrar em contato."
 - **Verificação de e-mail** (RN14): toda conta nova recebe o e-mail de verificação do Firebase (`sendEmailVerification`, com `auth.languageCode = "pt-BR"`). Enquanto `user.emailVerified` for falso, o painel mostra "Confirme seu e-mail" com os botões "Reenviar e-mail" e "Já confirmei" (que faz `user.reload()` e `getIdToken(true)`). As regras do Firestore exigem `request.auth.token.email_verified == true` para qualquer permissão de Líder/Admin.
-- **Página de ações de e-mail** (`/acao/`): os e-mails do Firebase (verificação e nova senha) apontam para ela (URL de ação personalizada do projeto). Lê `mode` e `oobCode` da URL (`useSearchParams` dentro de `<Suspense>`):
+- **Página de ações de e-mail** (`/acao/`): pronta para receber os links dos e-mails do Firebase. Hoje o Firebase recusa trocar a URL de ação em projetos novos (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`), então os e-mails usam a página padrão do Firebase (`adi-missao-site.firebaseapp.com/__/auth/action`), que exige o **Firebase Hosting** ativo (§14). Quando o Firebase liberar, apontar a URL de ação para `/acao/` em Authentication → Modelos. Lê `mode` e `oobCode` da URL (`useSearchParams` dentro de `<Suspense>`):
   - `verifyEmail` → `applyActionCode`; sucesso: "E-mail confirmado! Agora você já pode entrar no painel." com botão "Ir para o painel"; se a pessoa estiver logada, `reload()` + `getIdToken(true)`.
   - `resetPassword` → `verifyPasswordResetCode` (mostra o e-mail), campos "Nova senha" e "Confirmar senha" (mínimo 8, iguais), `confirmPasswordReset`; sucesso: "Senha alterada! Entre com a nova senha." com botão "Ir para o login".
   - Código inválido, vencido ou já usado: "Este link não é mais válido. Peça um novo." Outro `mode`: "Link não reconhecido."
@@ -365,6 +365,7 @@ next.config.ts  postcss.config.mjs  .env.example
 - Repositório **público** (exigência do GitHub Pages no plano gratuito).
 - **Firebase** no plano gratuito **Spark**: Firestore na região `nam5` (EUA), escolhida automaticamente na criação; projeto `adi-missao-site`. Cotas gratuitas: 50 mil leituras e 20 mil gravações por dia; por isso o calendário busca só o ano escolhido.
 - Regras do Firestore publicadas com `firebase deploy --only firestore`.
+- **Firebase Hosting** (gratuito) serve só `firebase-hosting/index.html`, que redireciona para o GitHub Pages. Ele precisa existir para a página padrão dos links de e-mail funcionar (`/__/firebase/init.json`). Publicar com `firebase deploy --only hosting`.
 
 ---
 
