@@ -4,7 +4,8 @@ import { siteConfig } from "@/lib/site-config";
 import HeroSlideshow from "@/components/HeroSlideshow";
 import PhotoMarquee from "@/components/PhotoMarquee";
 import RevealOnScroll from "@/components/RevealOnScroll";
-import CountUp from "@/components/CountUp";
+import NoticeBoard from "@/components/NoticeBoard";
+import LiveSection from "@/components/LiveSection";
 
 const cards = [
   { n: 1, title: "Calendário", desc: "Veja os eventos de cada dia do ano e filtre por departamento.", href: "/calendario" },
@@ -15,7 +16,6 @@ const cards = [
 
 export default function HomePage() {
   const photos = listPhotos();
-  const years = new Date().getFullYear() - siteConfig.foundedYear;
   const link = "font-bold text-brand underline underline-offset-2 hover:text-navy";
 
   return (
@@ -41,10 +41,21 @@ export default function HomePage() {
           </p>
         </section>
 
-        <section data-reveal className="reveal card mt-10 grid grid-cols-1 gap-6 px-4 py-8 sm:grid-cols-3" aria-label="Números">
-          <CountUp to={80} suffix="+" label="congregações" />
-          <CountUp to={years} label="anos de história" />
-          <CountUp to={5} label="departamentos" />
+        <div className="mt-10">
+          <NoticeBoard />
+        </div>
+
+        <section
+          data-reveal
+          className="reveal mt-10 flex flex-col items-center gap-4 rounded-2xl bg-brand px-6 py-8 text-center text-white sm:flex-row sm:justify-between sm:text-left"
+          aria-labelledby="congregacao-titulo"
+        >
+          <h2 id="congregacao-titulo" className="text-xl font-bold text-white sm:text-2xl">
+            Encontre a congregação mais perto de você
+          </h2>
+          <Link href="/congregacoes/?perto=1" className="btn-primary shrink-0">
+            Ver no mapa
+          </Link>
         </section>
 
         <section className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2" aria-label="Acesso rápido">
@@ -63,8 +74,10 @@ export default function HomePage() {
         </section>
       </div>
 
+      <LiveSection />
+
       {photos.length > 0 && (
-        <section className="pb-12" aria-labelledby="momentos">
+        <section className="pb-12 pt-12" aria-labelledby="momentos">
           <h2 id="momentos" data-reveal className="reveal mb-5 px-4 text-center text-2xl font-bold">
             Momentos da nossa igreja
           </h2>

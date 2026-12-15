@@ -16,6 +16,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   orderBy,
   query,
   serverTimestamp,
@@ -33,11 +34,16 @@ import type {
   Department,
   EventInput,
   EventItem,
+  DailyStats,
   Invite,
+  Notice,
+  NoticeInput,
   PasswordHelp,
   PrayerRequest,
   Profile,
+  ServiceTime,
 } from "./types";
+import { addDaysISO, todayISO } from "./dates";
 
 /** Erro com mensagem já pronta para o usuário. */
 class UserMessageError extends Error {}
@@ -133,6 +139,35 @@ export async function deleteEvent(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "events", id));
 }
 
+/** Eventos de hoje até hoje + days − 1, por data e horário (mural, §3). */
+export async function listUpcomingEvents(days = 7): Promise<EventItem[]> {
+  const from = todayISO();
+  const to = addDaysISO(from, days - 1);
+  const q = query(
+    collection(getDb(), "events"),
+    where("date", ">=", from),
+    where("date", "<=", to),
+    orderBy("date"),
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const x = d.data();
+      return {
+        id: d.id,
+        title: x.title,
+        department: x.department,
+        date: x.date,
+        time: x.time,
+        location: x.location,
+        description: x.description ?? "",
+        updatedBy: x.updatedBy,
+        updatedAt: toDate(x.updatedAt),
+      } as EventItem;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
 // ---------- Congregações ----------
 
 export async function listCongregations(): Promise<Congregation[]> {
@@ -145,6 +180,9 @@ export async function listCongregations(): Promise<Congregation[]> {
         name: x.name,
         location: x.location,
         pastorName: x.pastorName,
+        lat: typeof x.lat === "number" ? x.lat : null,
+        lng: typeof x.lng === "number" ? x.lng : null,
+        services: Array.isArray(x.services) ? (x.services as ServiceTime[]) : [],
         updatedBy: x.updatedBy,
         updatedAt: toDate(x.updatedAt),
       } as Congregation;
@@ -153,10 +191,18 @@ export async function listCongregations(): Promise<Congregation[]> {
 }
 
 export async function saveCongregation(input: CongregationInput, uid: string, id?: string): Promise<void> {
+  const hasPos = typeof input.lat === "number" && typeof input.lng === "number";
   const data = {
     name: input.name.trim(),
     location: input.location.trim(),
     pastorName: input.pastorName.trim(),
+    lat: hasPos ? input.lat : null,
+    lng: hasPos ? input.lng : null,
+    services: (input.services ?? []).slice(0, 10).map((s) => ({
+      day: s.day,
+      time: s.time,
+      label: (s.label ?? "").trim().slice(0, 60),
+    })),
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   };
@@ -166,6 +212,81 @@ export async function saveCongregation(input: CongregationInput, uid: string, id
 
 export async function deleteCongregation(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "congregations", id));
+}
+
+/** Busca coordenadas no Nominatim (uma consulta por chamada). null = não achou. */
+export async function geocodeAddress(endereco: string): Promise<{ lat: number; lng: number } | null> {
+  const q = endereco.trim();
+  if (!q) return null;
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`,
+    { headers: { Accept: "application/json" } },
+  );
+  if (!res.ok) return null;
+  const list = (await res.json()) as { lat?: string; lon?: string }[];
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const lat = parseFloat(list[0].lat ?? "");
+  const lng = parseFloat(list[0].lon ?? "");
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+
+// ---------- Avisos (RN16) ----------
+
+function toNotice(id: string, x: DocumentData): Notice {
+  return {
+    id,
+    title: x.title,
+    text: x.text ?? "",
+    department: x.department ?? null,
+    link: x.link ?? "",
+    linkLabel: x.linkLabel ?? "",
+    endDate: x.endDate,
+    pinned: x.pinned === true,
+    updatedBy: x.updatedBy,
+    updatedAt: toDate(x.updatedAt),
+  };
+}
+
+function sortNotices(a: Notice, b: Notice): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  return (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0);
+}
+
+/** Avisos ainda válidos (endDate >= hoje): fixados primeiro, depois os mais novos. */
+export async function listActiveNotices(): Promise<Notice[]> {
+  const snap = await getDocs(query(collection(getDb(), "notices"), where("endDate", ">=", todayISO())));
+  return snap.docs.map((d) => toNotice(d.id, d.data())).sort(sortNotices);
+}
+
+/** Admin: todos; Líder: só os do seu departamento. Inclui vencidos. */
+export async function listNoticesForAdmin(profile: Profile): Promise<Notice[]> {
+  const col = collection(getDb(), "notices");
+  const snap =
+    profile.role === "admin"
+      ? await getDocs(col)
+      : await getDocs(query(col, where("department", "==", profile.department)));
+  return snap.docs.map((d) => toNotice(d.id, d.data())).sort(sortNotices);
+}
+
+export async function saveNotice(input: NoticeInput, uid: string, id?: string): Promise<void> {
+  const link = input.link.trim();
+  const data = {
+    title: input.title.trim(),
+    text: input.text.trim(),
+    department: input.department,
+    link,
+    linkLabel: link ? input.linkLabel.trim() : "",
+    endDate: input.endDate,
+    pinned: input.pinned === true,
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  };
+  if (id) await setDoc(doc(getDb(), "notices", id), data);
+  else await addDoc(collection(getDb(), "notices"), data);
+}
+
+export async function deleteNotice(id: string): Promise<void> {
+  await deleteDoc(doc(getDb(), "notices", id));
 }
 
 // ---------- Pedidos de oração ----------
@@ -422,6 +543,102 @@ export async function registerWithInvite(
   // Refaz a sessão para o AuthProvider ler o perfil já gravado.
   await signOut(auth);
   await signInWithEmailAndPassword(auth, v.email.trim(), v.password);
+}
+
+// ---------- Métricas de acesso (RN18) ----------
+
+function pageKey(path: string): string {
+  const p = (path.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  if (p === "/") return "inicio";
+  if (p.startsWith("/admin")) return "painel";
+  const first = p.split("/")[1];
+  switch (first) {
+    case "calendario":
+    case "congregacoes":
+    case "pedidos":
+    case "ofertas":
+    case "login":
+      return first;
+    default:
+      return "outras";
+  }
+}
+
+function sourceKey(): string {
+  let host = "";
+  try {
+    host = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : "";
+  } catch {
+    host = "";
+  }
+  if (!host || host === window.location.hostname.toLowerCase()) return "direto";
+  const has = (...s: string[]) => s.some((x) => host === x || host.endsWith("." + x) || host.includes(x));
+  if (has("instagram.com", "l.instagram.com")) return "instagram";
+  if (has("facebook.com", "fb.com", "fb.me")) return "facebook";
+  if (has("google.")) return "google";
+  if (has("whatsapp.com", "wa.me")) return "whatsapp";
+  if (has("youtube.com", "youtu.be")) return "youtube";
+  return "outros";
+}
+
+function deviceKey(): string {
+  const small = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1023px)").matches;
+  return small || /Mobi/i.test(navigator.userAgent) ? "celular" : "computador";
+}
+
+/** Soma 1 visualização no dia (anônimo). Erros são silenciosos. */
+export async function trackPageView(path: string): Promise<void> {
+  try {
+    if (typeof window === "undefined") return;
+    const h = window.location.hostname;
+    if (h === "localhost" || h === "127.0.0.1") return;
+    const today = todayISO();
+    let firstOfDay = false;
+    try {
+      if (localStorage.getItem("adi-visit") !== today) {
+        localStorage.setItem("adi-visit", today);
+        firstOfDay = true;
+      }
+    } catch {
+      // sem localStorage: não conta visitante
+    }
+    let firstOfSession = true;
+    try {
+      firstOfSession = sessionStorage.getItem("adi-session") !== "1";
+      sessionStorage.setItem("adi-session", "1");
+    } catch {
+      // segue como primeira página
+    }
+    const data: Record<string, unknown> = {
+      date: today,
+      views: increment(1),
+      visitors: increment(firstOfDay ? 1 : 0),
+      pages: { [pageKey(path)]: increment(1) },
+    };
+    if (firstOfSession) {
+      data.sources = { [sourceKey()]: increment(1) };
+      data.devices = { [deviceKey()]: increment(1) };
+    }
+    await setDoc(doc(getDb(), "stats", today), data, { merge: true });
+  } catch (e) {
+    console.debug("trackPageView", e);
+  }
+}
+
+/** Admin: contadores diários com date >= from (AAAA-MM-DD). */
+export async function listStatsSince(from: string): Promise<DailyStats[]> {
+  const snap = await getDocs(query(collection(getDb(), "stats"), where("date", ">=", from)));
+  return snap.docs.map((d) => {
+    const x = d.data();
+    return {
+      date: x.date,
+      views: x.views ?? 0,
+      visitors: x.visitors ?? 0,
+      pages: x.pages ?? {},
+      sources: x.sources ?? {},
+      devices: x.devices ?? {},
+    } as DailyStats;
+  });
 }
 
 // ---------- Ajuda com senha (RN15) ----------

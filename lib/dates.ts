@@ -19,6 +19,22 @@ export function todayISO(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+export { WEEKDAY_NAMES } from "./types";
+
+/** Soma n dias a "AAAA-MM-DD" usando só números. */
+export function addDaysISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const x = new Date(y, m - 1, d + n);
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+}
+
+/** "AAAA-MM-DD" -> "Sáb, 20/12". */
+export function shortDateBR(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+  return `${wd}, ${pad(d)}/${pad(m)}`;
+}
+
 /** "AAAA-MM-DD" -> "dd/mm/aaaa", sem usar Date. */
 export function formatDateBR(iso: string): string {
   const [y, m, d] = iso.split("-");

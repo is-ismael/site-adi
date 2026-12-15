@@ -1,12 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { friendlyError, listCongregations } from "../../lib/data";
 import type { Congregation } from "../../lib/types";
+import CongregationMap, { type CongregationMapHandle } from "../../components/CongregationMap";
 
-export default function CongregacoesPage() {
+function norm(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = (x: number) => (x * Math.PI) / 180;
+  const dLat = r(b.lat - a.lat);
+  const dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+function Conteudo() {
+  const params = useSearchParams();
+  const perto = params.get("perto") === "1";
   const [itens, setItens] = useState<Congregation[] | null>(null);
   const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoErro, setGeoErro] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const mapaRef = useRef<CongregationMapHandle>(null);
+  const pediuRef = useRef(false);
 
   useEffect(() => {
     let ativo = true;
@@ -22,10 +44,58 @@ export default function CongregacoesPage() {
     };
   }, []);
 
+  const pedirLocalizacao = useCallback(() => {
+    setGeoErro("");
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGeoErro("Não foi possível obter sua localização. Veja a lista abaixo.");
+      return;
+    }
+    setBuscando(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setUserPos({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setBuscando(false);
+      },
+      () => {
+        setGeoErro("Não foi possível obter sua localização. Veja a lista abaixo.");
+        setBuscando(false);
+      },
+      { timeout: 10000 },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (perto && !pediuRef.current) {
+      pediuRef.current = true;
+      pedirLocalizacao();
+    }
+  }, [perto, pedirLocalizacao]);
+
+  const lista = useMemo(() => {
+    const q = norm(busca.trim());
+    const base = (itens ?? [])
+      .filter((c) => !q || norm(c.name).includes(q) || norm(c.location).includes(q))
+      .map((c) => ({
+        c,
+        km: userPos && c.lat !== null && c.lng !== null ? haversineKm(userPos, { lat: c.lat, lng: c.lng }) : null,
+      }));
+    base.sort((a, b) => {
+      if (userPos) {
+        if (a.km !== null && b.km !== null) return a.km - b.km;
+        if (a.km !== null) return -1;
+        if (b.km !== null) return 1;
+      }
+      return a.c.name.localeCompare(b.c.name, "pt-BR");
+    });
+    return base;
+  }, [itens, busca, userPos]);
+
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="font-title text-3xl font-bold md:text-4xl">Congregações</h1>
-      <p className="mt-2 text-base">Veja abaixo as congregações, com endereço e pastor local.</p>
+      <p className="mt-2 text-base">
+        Encontre a congregação mais perto de você, com endereço, pastor local e horários de culto.
+      </p>
 
       {erro ? (
         <p role="alert" className="mt-8 text-base font-semibold text-red-700">
@@ -40,20 +110,108 @@ export default function CongregacoesPage() {
           Nenhuma congregação cadastrada ainda.
         </p>
       ) : (
-        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {itens.map((c) => (
-            <li key={c.id} className="card p-5">
-              <h2 className="font-title text-lg font-bold">{c.name}</h2>
-              <p className="mt-3 text-base">
-                <span className="font-semibold">Endereço:</span> {c.location}
+        <>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={pedirLocalizacao}
+              disabled={buscando}
+              className="min-h-11 rounded-[10px] bg-navy px-5 text-base font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-60"
+            >
+              {buscando ? "Buscando..." : "Usar minha localização"}
+            </button>
+            {geoErro && (
+              <p role="alert" className="text-base font-semibold text-red-700">
+                {geoErro}
               </p>
-              <p className="mt-1 text-base">
-                <span className="font-semibold">Pastor local:</span> {c.pastorName}
-              </p>
-            </li>
-          ))}
-        </ul>
+            )}
+          </div>
+
+          <div id="mapa-cong" className="mt-4">
+            <CongregationMap ref={mapaRef} congregations={itens} userPos={userPos} />
+          </div>
+
+          <div className="mt-8">
+            <label htmlFor="busca-cong" className="block text-base font-semibold">
+              Buscar congregação
+            </label>
+            <input
+              id="busca-cong"
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:max-w-md"
+            />
+          </div>
+
+          {lista.length === 0 ? (
+            <p role="status" className="mt-6 text-base">
+              Nenhuma congregação encontrada.
+            </p>
+          ) : (
+            <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {lista.map(({ c, km }) => {
+                const temLoc = c.lat !== null && c.lng !== null;
+                const corpo = (
+                  <>
+                    <h2 className="font-title text-lg font-bold">{c.name}</h2>
+                    {km !== null && (
+                      <p className="mt-1 text-sm font-semibold text-navy">
+                        a {km.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                      </p>
+                    )}
+                    <p className="mt-3 break-words text-base">
+                      <span className="font-semibold">Endereço:</span> {c.location}
+                    </p>
+                    <p className="mt-1 text-base">
+                      <span className="font-semibold">Pastor local:</span> {c.pastorName}
+                    </p>
+                    {c.services.length > 0 ? (
+                      <ul className="mt-2 text-base">
+                        {c.services.map((s, i) => (
+                          <li key={i}>
+                            {s.day} · {s.time}
+                            {s.label ? ` · ${s.label}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-base">Horários não informados</p>
+                    )}
+                    {!temLoc && <p className="mt-2 text-sm italic">Localização não cadastrada</p>}
+                  </>
+                );
+                return (
+                  <li key={c.id} className="card">
+                    {temLoc ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          mapaRef.current?.focusCongregation(c.id);
+                          document.getElementById("mapa-cong")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+                        }}
+                        className="block min-h-11 w-full p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                      >
+                        {corpo}
+                      </button>
+                    ) : (
+                      <div className="p-5">{corpo}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+export default function CongregacoesPage() {
+  return (
+    <Suspense fallback={<p role="status" className="mx-auto max-w-[1120px] px-4 py-10 text-base">Carregando...</p>}>
+      <Conteudo />
+    </Suspense>
   );
 }

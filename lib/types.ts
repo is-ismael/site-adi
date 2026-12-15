@@ -14,16 +14,44 @@ export interface EventItem {
 
 export type EventInput = Omit<EventItem, "id" | "updatedBy" | "updatedAt">;
 
+export const WEEKDAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
+
+export type WeekdayName = (typeof WEEKDAY_NAMES)[number];
+
+export interface ServiceTime {
+  day: WeekdayName;
+  time: string; // "HH:mm"
+  label: string;
+}
+
 export interface Congregation {
   id: string;
   name: string;
   location: string;
   pastorName: string;
+  lat: number | null;
+  lng: number | null;
+  services: ServiceTime[];
   updatedBy: string;
   updatedAt: Date | null;
 }
 
 export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updatedAt">;
+
+export interface Notice {
+  id: string;
+  title: string;
+  text: string;
+  department: Department | null; // null = Geral
+  link: string; // "" ou https://
+  linkLabel: string;
+  endDate: string; // "AAAA-MM-DD"
+  pinned: boolean;
+  updatedBy: string;
+  updatedAt: Date | null;
+}
+
+export type NoticeInput = Omit<Notice, "id" | "updatedBy" | "updatedAt">;
 
 export interface PrayerRequest {
   id: string;
@@ -52,6 +80,15 @@ export interface Invite {
   used: boolean;
   usedBy: string | null;
   usedAt: Date | null;
+}
+
+export interface DailyStats {
+  date: string;
+  views: number;
+  visitors: number;
+  pages: Record<string, number>;
+  sources: Record<string, number>;
+  devices: Record<string, number>;
 }
 
 export interface PasswordHelp {

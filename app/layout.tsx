@@ -3,6 +3,7 @@ import { Merriweather, Nunito_Sans } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
 import Header from "@/components/Header";
+import PageViewTracker from "@/components/PageViewTracker";
 
 const merriweather = Merriweather({
   subsets: ["latin"],
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR">
       <body className={`${merriweather.variable} ${nunitoSans.variable} flex min-h-screen flex-col`}>
         <AuthProvider>
+          <PageViewTracker />
           <Header />
           <main className="flex-1">{children}</main>
         </AuthProvider>

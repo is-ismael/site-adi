@@ -10,3 +10,8 @@ firebase-debug.log
 firestore-debug.log
 fotos-originais/
 AGENTS.md
+
+# Uso local (documentação de trabalho e agentes do Claude Code)
+docs/
+.claude/
+CLAUDE.md

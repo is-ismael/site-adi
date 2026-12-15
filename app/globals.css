@@ -442,3 +442,22 @@
   .hero-dot.is-active .hero-dot-bar { animation: none; width: 1.8rem; }
   .home-card, .home-card:hover { transition: none; transform: none; }
 }
+
+/* Faixa "Assista ao vivo": ondas pulsando suave */
+.live-wave {
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+.live-wave-2 {
+  animation-delay: 0.9s;
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-wave {
+    animation: none;
+    opacity: 1;
+  }
+}

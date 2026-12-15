@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
-import { deleteCongregation, friendlyError, listCongregations, saveCongregation } from "@/lib/data";
-import type { Congregation } from "@/lib/types";
+import LocationPicker from "@/components/LocationPicker";
+import { deleteCongregation, friendlyError, geocodeAddress, listCongregations, saveCongregation } from "@/lib/data";
+import { WEEKDAY_NAMES, type Congregation, type ServiceTime } from "@/lib/types";
 
 const input = "rounded-[10px] border border-line px-3";
 
@@ -15,6 +16,11 @@ function Manager() {
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [pastorName, setPastorName] = useState("");
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [services, setServices] = useState<ServiceTime[]>([]);
+  const [geoMsg, setGeoMsg] = useState("");
+  const [locating, setLocating] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +43,10 @@ function Manager() {
     setName("");
     setLocation("");
     setPastorName("");
+    setLat(null);
+    setLng(null);
+    setServices([]);
+    setGeoMsg("");
   }
 
   function startEdit(c: Congregation) {
@@ -44,8 +54,38 @@ function Manager() {
     setName(c.name);
     setLocation(c.location);
     setPastorName(c.pastorName);
+    setLat(c.lat);
+    setLng(c.lng);
+    setServices(c.services);
+    setGeoMsg("");
     setMsg("");
     setErr("");
+  }
+
+  async function onLocate() {
+    setGeoMsg("");
+    if (!location.trim()) {
+      setGeoMsg("Digite o endereço primeiro.");
+      return;
+    }
+    setLocating(true);
+    try {
+      const pos = await geocodeAddress(location);
+      if (pos) {
+        setLat(pos.lat);
+        setLng(pos.lng);
+        setGeoMsg("Endereço localizado. Arraste o pin para ajustar o ponto exato.");
+      } else {
+        setGeoMsg("Endereço não encontrado. Arraste o pin até o local.");
+      }
+    } catch {
+      setGeoMsg("Endereço não encontrado. Arraste o pin até o local.");
+    }
+    setLocating(false);
+  }
+
+  function updateService(i: number, patch: Partial<ServiceTime>) {
+    setServices((list) => list.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
   }
 
   async function onSubmit(e: FormEvent) {
@@ -53,9 +93,13 @@ function Manager() {
     if (!user) return;
     setMsg("");
     setErr("");
+    if (services.some((s) => !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s.time))) {
+      setErr("Informe o horário de cada culto.");
+      return;
+    }
     setBusy(true);
     try {
-      await saveCongregation({ name, location, pastorName }, user.uid, editId);
+      await saveCongregation({ name, location, pastorName, lat, lng, services }, user.uid, editId);
       setMsg(editId ? "Congregação atualizada." : "Congregação cadastrada.");
       reset();
       await load();
@@ -96,6 +140,79 @@ function Manager() {
           <label htmlFor="cg-pastor" className="font-semibold">Pastor local</label>
           <input id="cg-pastor" required maxLength={80} value={pastorName} onChange={(e) => setPastorName(e.target.value)} className={input} />
         </div>
+        <div className="flex flex-col gap-2">
+          <p className="font-semibold">Localização no mapa</p>
+          <div>
+            <button type="button" onClick={onLocate} disabled={locating} className="btn-secondary disabled:opacity-60">
+              {locating ? "Procurando..." : "Localizar endereço"}
+            </button>
+          </div>
+          {geoMsg && <p role="status">{geoMsg}</p>}
+          <LocationPicker
+            lat={lat}
+            lng={lng}
+            onChange={(a, b) => {
+              setLat(a);
+              setLng(b);
+            }}
+          />
+          <p className="text-sm">Toque no mapa ou arraste o pin para marcar o ponto exato.</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="font-semibold">Horários de culto</p>
+          {services.map((s, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`sv-dia-${i}`} className="text-sm">Dia</label>
+                <select
+                  id={`sv-dia-${i}`}
+                  value={s.day}
+                  onChange={(e) => updateService(i, { day: e.target.value as ServiceTime["day"] })}
+                  className={`${input} min-h-11`}
+                >
+                  {WEEKDAY_NAMES.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`sv-hora-${i}`} className="text-sm">Horário</label>
+                <input
+                  id={`sv-hora-${i}`}
+                  type="time"
+                  required
+                  value={s.time}
+                  onChange={(e) => updateService(i, { time: e.target.value })}
+                  className={`${input} min-h-11`}
+                />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <label htmlFor={`sv-desc-${i}`} className="text-sm">Descrição (opcional)</label>
+                <input
+                  id={`sv-desc-${i}`}
+                  maxLength={60}
+                  value={s.label}
+                  onChange={(e) => updateService(i, { label: e.target.value })}
+                  className={`${input} min-h-11`}
+                />
+              </div>
+              <button type="button" onClick={() => setServices((l) => l.filter((_, idx) => idx !== i))} className="btn-danger">
+                Remover
+              </button>
+            </div>
+          ))}
+          {services.length < 10 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setServices((l) => [...l, { day: "Domingo", time: "19:00", label: "" }])}
+                className="btn-secondary"
+              >
+                + Adicionar horário
+              </button>
+            </div>
+          )}
+        </div>
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {editId ? "Salvar alterações" : "Cadastrar"}
@@ -114,6 +231,12 @@ function Manager() {
               <p className="font-bold">{c.name}</p>
               <p>{c.location}</p>
               <p>Pastor: {c.pastorName}</p>
+              {c.services.map((s, i) => (
+                <p key={i} className="text-sm">
+                  {s.day} · {s.time}{s.label ? ` · ${s.label}` : ""}
+                </p>
+              ))}
+              {c.lat === null && <p className="text-sm">Sem localização no mapa.</p>}
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={() => startEdit(c)} className="btn-secondary">Editar</button>
