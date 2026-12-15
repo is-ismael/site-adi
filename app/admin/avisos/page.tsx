@@ -11,7 +11,9 @@ import {
   friendlyError,
   listNoticesForAdmin,
   publishNotice,
+  reorderNotices,
   saveNotice,
+  sortNotices,
 } from "@/lib/data";
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { addDaysISO, formatDateBR, todayISO } from "@/lib/dates";
@@ -207,6 +209,45 @@ function Manager() {
 
   const today = todayISO();
   const visiveis = items.filter((n) => filtro === "todos" || situacao(n, today) === filtro);
+  const mostrarOrdem = admin && (filtro === "todos" || filtro === "no-ar" || filtro === "agendado");
+  // Avisos que entram na ordem do mural (no ar/agendados), na ordem exibida.
+  const ordenaveis = mostrarOrdem
+    ? visiveis.filter((n) => {
+        const s = situacao(n, today);
+        return s === "no-ar" || s === "agendado";
+      })
+    : [];
+
+  async function mover(n: Notice, dir: -1 | 1) {
+    if (!profile || !admin) return;
+    const pos = ordenaveis.findIndex((x) => x.id === n.id);
+    const viz = ordenaveis[pos + dir];
+    if (pos < 0 || !viz || viz.pinned !== n.pinned) return;
+    setMsg("");
+    setErr("");
+    try {
+      // Troca de posição na lista exibida; se faltar `order` em algum aviso, numera todos (1..n) antes.
+      const base = items.some((x) => x.order === null)
+        ? items.map((x, i) => ({ id: x.id, order: i + 1 }))
+        : items.map((x) => ({ id: x.id, order: x.order as number }));
+      const oa = base.find((b) => b.id === n.id)!;
+      const ob = base.find((b) => b.id === viz.id)!;
+      const t = oa.order;
+      oa.order = ob.order;
+      ob.order = t;
+      const changed = items.some((x) => x.order === null) ? base : [oa, ob];
+      await reorderNotices(changed, profile);
+      const mapa = new Map(base.map((b) => [b.id, b.order]));
+      setItems(
+        items
+          .map((x) => ({ ...x, order: mapa.get(x.id) ?? x.order }))
+          .sort(sortNotices),
+      );
+      setMsg("Ordem atualizada.");
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
@@ -337,6 +378,18 @@ function Manager() {
                   <button type="button" onClick={() => onArchive(n)} className="btn-secondary">Retirar do ar</button>
                 )}
                 <button type="button" onClick={() => act(() => duplicateNotice(n, profile!), "Rascunho criado.")} className="btn-secondary">Duplicar</button>
+                {ordenaveis.some((x) => x.id === n.id) && (() => {
+                  const pos = ordenaveis.findIndex((x) => x.id === n.id);
+                  const ant = ordenaveis[pos - 1];
+                  const prox = ordenaveis[pos + 1];
+                  const btn = "btn-secondary min-h-11 min-w-11 disabled:opacity-50";
+                  return (
+                    <>
+                      <button type="button" aria-label={`Subir aviso ${n.title}`} disabled={!ant || ant.pinned !== n.pinned} onClick={() => mover(n, -1)} className={btn}>↑ Subir</button>
+                      <button type="button" aria-label={`Descer aviso ${n.title}`} disabled={!prox || prox.pinned !== n.pinned} onClick={() => mover(n, 1)} className={btn}>↓ Descer</button>
+                    </>
+                  );
+                })()}
                 {admin && <button type="button" onClick={() => onDelete(n)} className="btn-danger">Excluir</button>}
               </div>
             </li>

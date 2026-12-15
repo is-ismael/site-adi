@@ -246,6 +246,7 @@ function toNotice(id: string, x: DocumentData): Notice {
     pinned: x.pinned === true,
     showPublished: x.showPublished === true,
     imageUrl: x.imageUrl ?? "",
+    order: typeof x.order === "number" ? x.order : null,
     createdBy: x.createdBy ?? "",
     createdByName: x.createdByName ?? "",
     createdAt: toDate(x.createdAt),
@@ -255,8 +256,12 @@ function toNotice(id: string, x: DocumentData): Notice {
   };
 }
 
-function sortNotices(a: Notice, b: Notice): number {
+/** Ordem do mural: fixados, depois `order` crescente; sem `order` vão depois (mais novos primeiro). */
+export function sortNotices(a: Notice, b: Notice): number {
   if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  if (a.order !== null && b.order !== null) return a.order - b.order;
+  if (a.order !== null) return -1;
+  if (b.order !== null) return 1;
   return (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0);
 }
 
@@ -281,7 +286,15 @@ export async function listNoticesForAdmin(profile: Profile): Promise<Notice[]> {
       : await getDocs(query(col, where("department", "==", profile.department)));
   return snap.docs
     .map((d) => toNotice(d.id, d.data()))
-    .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+    .sort(sortNotices);
+}
+
+/** Só Admin (regra). Grava o `order` de cada aviso num único lote. */
+export async function reorderNotices(updates: { id: string; order: number }[], profile: Profile): Promise<void> {
+  const db = getDb();
+  const batch = writeBatch(db);
+  for (const u of updates) batch.update(doc(db, "notices", u.id), { order: u.order, ...noticeStamp(profile) });
+  await batch.commit();
 }
 
 function noticeStamp(profile: Profile) {
@@ -309,6 +322,7 @@ export async function saveNotice(input: NoticeInput, profile: Profile, id?: stri
   else
     await addDoc(collection(getDb(), "notices"), {
       ...data,
+      order: Date.now(), // entra no fim da fila
       createdBy: profile.uid,
       createdByName: profile.name,
       createdAt: serverTimestamp(),

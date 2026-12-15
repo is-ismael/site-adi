@@ -53,6 +53,7 @@ export interface Notice {
   pinned: boolean;
   showPublished: boolean; // mostra "Publicado …" no mural (RN16)
   imageUrl: string; // "" ou https://… ou /avisos/… (RN16)
+  order: number | null; // menor = aparece antes; null em avisos antigos
   createdBy: string;
   createdByName: string;
   createdAt: Date | null;
@@ -63,7 +64,7 @@ export interface Notice {
 
 export type NoticeInput = Omit<
   Notice,
-  "id" | "createdBy" | "createdByName" | "createdAt" | "updatedBy" | "updatedByName" | "updatedAt"
+  "id" | "order" | "createdBy" | "createdByName" | "createdAt" | "updatedBy" | "updatedByName" | "updatedAt"
 >;
 
 export interface PrayerRequest {
