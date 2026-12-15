@@ -70,7 +70,25 @@ function meta(it: Item): string {
   return it.data.showPublished ? tempoRelativo(it.data.updatedAt) : "";
 }
 
-/** Mural de avisos (§3, item 3): carrossel de comunicados ativos e eventos dos próximos 7 dias. */
+/** Texto do aviso: respeita as quebras digitadas; linhas com emoji viram itens (RN16, §3 item 4). */
+function TextoAviso({ texto }: { texto: string }) {
+  return (
+    <div className="max-w-[60ch] whitespace-pre-line break-words text-[16px] leading-relaxed md:text-[17px]">
+      {texto.split("\n").map((linha, i) => {
+        const t = linha.trim();
+        if (!t) return <span key={i} className="block h-3" aria-hidden="true" />;
+        const comEmoji = /^\p{Extended_Pictographic}/u.test(t);
+        return (
+          <p key={i} className={comEmoji ? "mt-2 first:mt-0" : undefined}>
+            {t}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Mural de avisos (§3, item 4): carrossel de comunicados ativos e eventos dos próximos 7 dias. */
 export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
   const router = useRouter();
   const [avisos, setAvisos] = useState<Estado<Notice>>({ status: "loading" });
@@ -225,7 +243,7 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
               </p>
             )}
             {item.kind === "notice" && item.data.text && (
-              <p className="line-clamp-6 whitespace-pre-wrap break-words text-base">{item.data.text}</p>
+              <TextoAviso texto={item.data.text} />
             )}
             {item.kind === "event" && (
               <p className="line-clamp-6 whitespace-pre-wrap break-words text-base">
@@ -271,10 +289,10 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
                     type="button"
                     aria-current={i === atual ? "true" : undefined}
                     onClick={() => ir(i)}
-                    className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                    className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                       i === atual
-                        ? "border-brand bg-blue-50 text-brand"
-                        : "border-transparent hover:bg-slate-100"
+                        ? "border-blue-600 bg-blue-50 text-brand"
+                        : "border-line hover:border-brand hover:bg-slate-50"
                     }`}
                   >
                     {it.kind === "notice" ? <IconeMegafone /> : <IconeCalendario />}

@@ -4,7 +4,8 @@ export const siteConfig = {
   foundedYear: 1933,
   president: "Levi Faria",
   instagram: { label: "@adi.missao", url: "https://www.instagram.com/adi.missao/" },
-  facebook: { label: "Assembleia de Deus de Itajubá-Missão", url: "https://www.facebook.com/aditajubamissao" },
+  facebook: { label: "@aditajubamissao", url: "https://www.facebook.com/aditajubamissao" },
+  youtube: { label: "@adi.missao", url: "https://www.youtube.com/@adi.missao" },
   // Horários da transmissão ao vivo
   live: { url: "https://www.youtube.com/@adi.missao", schedule: "Terças às 19h30, quintas às 19h15 e domingos às 18h30" },
   // Valores de exemplo: substituir pelos dados reais (ESPECIFICACAO §2.4)

@@ -29,13 +29,19 @@ function popupHtml(c: Congregation, lat: number, lng: number): string {
           .join("")}</ul>`
       : '<p style="margin:6px 0 0">Horários não informados</p>';
   const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  const icone =
+    '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+  const botao =
+    `<a href="${url}" target="_blank" rel="noopener noreferrer" ` +
+    'style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;background:linear-gradient(90deg,#dc9b14,#b9621d);color:#fff;font-weight:700;font-size:15px;text-decoration:none">' +
+    `${icone}Traçar rota</a>`;
   return (
     `<div style="font-size:14px;line-height:1.4">` +
     `<strong>${escapeHtml(c.name)}</strong>` +
     `<p style="margin:4px 0 0">${escapeHtml(c.location)}</p>` +
     `<p style="margin:4px 0 0">Pastor local: ${escapeHtml(c.pastorName)}</p>` +
     horarios +
-    `<p style="margin:8px 0 0"><a href="${url}" target="_blank" rel="noopener" style="font-weight:700;color:#112838;text-decoration:underline">Como chegar</a></p>` +
+    `<p style="margin:8px 0 0">${botao}</p>` +
     `</div>`
   );
 }

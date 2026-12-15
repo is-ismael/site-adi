@@ -503,3 +503,24 @@
     opacity: 1;
   }
 }
+
+/* Botão "Ver no mapa": pin pula no hover/foco (§2.2 e §3 item 3) */
+.pin-icon {
+  display: inline-block;
+}
+.btn-pin:hover .pin-icon,
+.btn-pin:focus-visible .pin-icon {
+  animation: pin-jump 0.6s ease-out;
+}
+@keyframes pin-jump {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+  60% { transform: translateY(0); }
+  80% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-pin:hover .pin-icon,
+  .btn-pin:focus-visible .pin-icon {
+    animation: none;
+  }
+}

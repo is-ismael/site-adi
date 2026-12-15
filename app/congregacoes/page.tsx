@@ -18,6 +18,54 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
+/** Link de rota: pelas coordenadas; sem elas, pelo endereço (§2.2). */
+function linkRota(c: Congregation): string {
+  const destino = c.lat !== null && c.lng !== null ? `${c.lat},${c.lng}` : encodeURIComponent(c.location);
+  return `https://www.google.com/maps/dir/?api=1&destination=${destino}`;
+}
+
+function IconePin() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+    >
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  );
+}
+
+function IconeRota() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+    >
+      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+    </svg>
+  );
+}
+
+const BOTAO =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
+
 function Conteudo() {
   const params = useSearchParams();
   const perto = params.get("perto") === "1";
@@ -80,11 +128,16 @@ function Conteudo() {
         km: userPos && c.lat !== null && c.lng !== null ? haversineKm(userPos, { lat: c.lat, lng: c.lng }) : null,
       }));
     base.sort((a, b) => {
+      // Com localização do visitante: ordem por distância (Templo Sede entra na mesma regra).
       if (userPos) {
-        if (a.km !== null && b.km !== null) return a.km - b.km;
-        if (a.km !== null) return -1;
-        if (b.km !== null) return 1;
+        if (a.km !== null && b.km !== null && a.km !== b.km) return a.km - b.km;
+        if (a.km !== null && b.km === null) return -1;
+        if (a.km === null && b.km !== null) return 1;
       }
+      // Sem localização: Templo Sede primeiro, depois alfabética pt-BR.
+      const sedeA = a.c.name.startsWith("Templo Sede") ? 0 : 1;
+      const sedeB = b.c.name.startsWith("Templo Sede") ? 0 : 1;
+      if (sedeA !== sedeB) return sedeA - sedeB;
       return a.c.name.localeCompare(b.c.name, "pt-BR");
     });
     return base;
@@ -152,8 +205,8 @@ function Conteudo() {
             <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {lista.map(({ c, km }) => {
                 const temLoc = c.lat !== null && c.lng !== null;
-                const corpo = (
-                  <>
+                return (
+                  <li key={c.id} className="card flex flex-col p-5">
                     <h2 className="font-title text-lg font-bold">{c.name}</h2>
                     {km !== null && (
                       <p className="mt-1 text-sm font-semibold text-navy">
@@ -178,25 +231,36 @@ function Conteudo() {
                     ) : (
                       <p className="mt-2 text-base">Horários não informados</p>
                     )}
-                    {!temLoc && <p className="mt-2 text-sm italic">Localização não cadastrada</p>}
-                  </>
-                );
-                return (
-                  <li key={c.id} className="card">
-                    {temLoc ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          mapaRef.current?.focusCongregation(c.id);
-                          document.getElementById("mapa-cong")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-                        }}
-                        className="block min-h-11 w-full p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+
+                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                      {temLoc ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mapaRef.current?.focusCongregation(c.id);
+                            const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                            document
+                              .getElementById("mapa-cong")
+                              ?.scrollIntoView?.({ block: "center", behavior: suave ? "smooth" : "auto" });
+                          }}
+                          className={`${BOTAO} border border-line bg-white text-navy`}
+                        >
+                          <IconePin />
+                          Ver no mapa
+                        </button>
+                      ) : (
+                        <p className="w-full text-base italic">Localização não cadastrada</p>
+                      )}
+                      <a
+                        href={linkRota(c)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${BOTAO} bg-navy text-white`}
                       >
-                        {corpo}
-                      </button>
-                    ) : (
-                      <div className="p-5">{corpo}</div>
-                    )}
+                        <IconeRota />
+                        Como chegar
+                      </a>
+                    </div>
                   </li>
                 );
               })}

@@ -28,7 +28,7 @@ export default function Footer() {
 
         <div className="flex min-w-0 flex-col gap-3">
           <h2 className="text-lg font-bold text-white">Siga a gente</h2>
-          <SocialLinks />
+          <SocialLinks comTexto />
         </div>
 
         <nav aria-label="Links rápidos" className="flex min-w-0 flex-col gap-1">
