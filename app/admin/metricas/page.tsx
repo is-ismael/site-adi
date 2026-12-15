@@ -67,6 +67,148 @@ function Table({ title, names, field, rows }: {
   );
 }
 
+function plural(n: number): string {
+  return `${n} ${n === 1 ? "acesso" : "acessos"}`;
+}
+
+function range(h: number): string {
+  return `${h}h–${(h + 1) % 24}h`;
+}
+
+function HoursChart({ rows }: { rows: DailyStats[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const totals = useMemo(
+    () => Array.from({ length: 24 }, (_, h) => {
+      const k = String(h).padStart(2, "0");
+      return rows.reduce((s, r) => s + (r.hours?.[k] ?? 0), 0);
+    }),
+    [rows],
+  );
+  const total = totals.reduce((s, n) => s + n, 0);
+  const peak = totals.indexOf(Math.max(...totals));
+
+  const W = 480;
+  const H = 220;
+  const L = 34;
+  const R = 6;
+  const T = 14;
+  const B = 24;
+  const pw = W - L - R;
+  const ph = H - T - B;
+  const slot = pw / 24;
+  const bw = slot - 2;
+
+  const peakN = totals[peak];
+  let step = 1;
+  for (let p = 1; Math.ceil(peakN / step) > 4; p *= 10) {
+    step = [1, 2, 5, 10].map((m) => m * p).find((s) => Math.ceil(peakN / s) <= 4) ?? 10 * p;
+  }
+  const top = Math.max(step, Math.ceil(peakN / step) * step);
+  const ticks: number[] = [];
+  for (let v = 0; v <= top; v += step) ticks.push(v);
+  const y = (v: number) => T + ph - (v / top) * ph;
+
+  const label = total
+    ? `Acessos por hora do dia. Horário de mais acessos: ${range(peak)} (${plural(peakN)}). Total no período: ${plural(total)}.`
+    : "Acessos por hora do dia. Sem dados no período.";
+
+  return (
+    <section className="card mt-6 p-4">
+      <h2 className="text-xl font-bold">Acessos por hora do dia</h2>
+      <p className="text-sm text-slate-500">Soma do período, horário de Brasília</p>
+      {total === 0 ? (
+        <p className="mt-4">
+          Ainda não há dados por hora neste período. A contagem por hora começou em{" "}
+          {todayISO().split("-").reverse().join("/")}.
+        </p>
+      ) : (
+        <>
+          <p className="mt-3 font-semibold text-slate-700">
+            Horário de mais acessos: {range(peak)} ({plural(peakN)})
+          </p>
+          <svg
+            role="img"
+            aria-label={label}
+            viewBox={`0 0 ${W} ${H}`}
+            className="mt-2 block w-full"
+            onMouseLeave={() => setActive(null)}
+          >
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#e2e8f0" strokeWidth={1} />
+                <text x={L - 4} y={y(v) + 3} textAnchor="end" fontSize={10} fill="#64748b">{v}</text>
+              </g>
+            ))}
+            {totals.map((n, h) => {
+              const x = L + h * slot + 1;
+              const bh = (n / top) * ph;
+              const r = Math.min(4, bw / 2, bh);
+              const by = T + ph - bh;
+              return (
+                <g key={h}>
+                  {n > 0 && (
+                    <path
+                      d={`M${x} ${T + ph}V${by + r}Q${x} ${by} ${x + r} ${by}H${x + bw - r}Q${x + bw} ${by} ${x + bw} ${by + r}V${T + ph}Z`}
+                      fill="#2563EB"
+                    />
+                  )}
+                  {h % 3 === 0 && (
+                    <text x={x + bw / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="#64748b">{h}h</text>
+                  )}
+                </g>
+              );
+            })}
+            {totals.map((n, h) => (
+              <rect
+                key={h}
+                x={L + h * slot}
+                y={T}
+                width={slot}
+                height={ph}
+                fill={active === h ? "#94a3b8" : "transparent"}
+                fillOpacity={active === h ? 0.15 : 1}
+                tabIndex={0}
+                aria-label={`${range(h)}: ${plural(n)}`}
+                onMouseEnter={() => setActive(h)}
+                onClick={() => setActive(h)}
+                onFocus={() => setActive(h)}
+                onBlur={() => setActive(null)}
+                style={{ outline: "none" }}
+              />
+            ))}
+            {active !== null && (() => {
+              const text = `${range(active)}: ${plural(totals[active])}`;
+              const tw = text.length * 6 + 14;
+              const cx = L + active * slot + slot / 2;
+              const tx = Math.min(Math.max(cx - tw / 2, L), W - R - tw);
+              const ty = Math.max(0, y(totals[active]) - 30);
+              return (
+                <g pointerEvents="none">
+                  <rect x={tx} y={ty} width={tw} height={22} rx={4} fill="#0f172a" />
+                  <text x={tx + tw / 2} y={ty + 15} textAnchor="middle" fontSize={11} fill="#f8fafc">{text}</text>
+                </g>
+              );
+            })()}
+          </svg>
+          <details className="mt-3">
+            <summary className="cursor-pointer font-semibold">Ver tabela</summary>
+            <table className="mt-2 w-full max-w-sm text-left text-sm">
+              <thead>
+                <tr><th className="py-1">Hora</th><th className="py-1">Acessos</th></tr>
+              </thead>
+              <tbody>
+                {totals.map((n, h) => (
+                  <tr key={h} className="border-t"><td className="py-1">{range(h)}</td><td className="py-1">{n}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Metrics() {
   const [days, setDays] = useState(30);
   const [rows, setRows] = useState<DailyStats[] | null>(null);
@@ -141,6 +283,7 @@ function Metrics() {
             </div>
             <div className="h-4" />
           </section>
+          <HoursChart rows={rows} />
           <div className="mt-6 grid gap-4 lg:grid-cols-3">
             <Table title="Abas" names={PAGES} field="pages" rows={rows} />
             <Table title="Origem das visitas" names={SOURCES} field="sources" rows={rows} />

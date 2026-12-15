@@ -103,6 +103,7 @@ export interface DailyStats {
   pages: Record<string, number>;
   sources: Record<string, number>;
   devices: Record<string, number>;
+  hours: Record<string, number>;
 }
 
 export interface PasswordHelp {

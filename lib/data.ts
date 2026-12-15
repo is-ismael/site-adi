@@ -662,13 +662,28 @@ function deviceKey(): string {
   return small || /Mobi/i.test(navigator.userAgent) ? "celular" : "computador";
 }
 
+/** Hora "00".."23" no horário de Brasília. */
+// Dia das métricas no fuso de Brasília ("AAAA-MM-DD"), igual à hora abaixo.
+function statsDayBR(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+function hourKey(): string {
+  const h = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+  return h.replace(/\D/g, "").padStart(2, "0").slice(0, 2);
+}
+
 /** Soma 1 visualização no dia (anônimo). Erros são silenciosos. */
 export async function trackPageView(path: string): Promise<void> {
   try {
     if (typeof window === "undefined") return;
     const h = window.location.hostname;
     if (h === "localhost" || h === "127.0.0.1") return;
-    const today = todayISO();
+    const today = statsDayBR();
     let firstOfDay = false;
     try {
       if (localStorage.getItem("adi-visit") !== today) {
@@ -690,6 +705,7 @@ export async function trackPageView(path: string): Promise<void> {
       views: increment(1),
       visitors: increment(firstOfDay ? 1 : 0),
       pages: { [pageKey(path)]: increment(1) },
+      hours: { [hourKey()]: increment(1) },
     };
     if (firstOfSession) {
       data.sources = { [sourceKey()]: increment(1) };
@@ -713,6 +729,7 @@ export async function listStatsSince(from: string): Promise<DailyStats[]> {
       pages: x.pages ?? {},
       sources: x.sources ?? {},
       devices: x.devices ?? {},
+      hours: x.hours ?? {},
     } as DailyStats;
   });
 }

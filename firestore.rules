@@ -211,7 +211,7 @@ service cloud.firestore {
         && m.diff(old).affectedKeys().hasOnly(keys);
     }
     function statsBase(d, day) {
-      return d.keys().hasOnly(['date', 'views', 'visitors', 'pages', 'sources', 'devices'])
+      return d.keys().hasOnly(['date', 'views', 'visitors', 'pages', 'sources', 'devices', 'hours'])
         && d.keys().hasAll(['date', 'views', 'visitors', 'pages'])
         && d.date == day
         && d.views is int
@@ -220,7 +220,8 @@ service cloud.firestore {
     }
     function statsMaps(d, o) {
       return statsMapOk(d.get('sources', {}), o.get('sources', {}), ['direto', 'instagram', 'facebook', 'google', 'whatsapp', 'youtube', 'outros'])
-        && statsMapOk(d.get('devices', {}), o.get('devices', {}), ['celular', 'computador']);
+        && statsMapOk(d.get('devices', {}), o.get('devices', {}), ['celular', 'computador'])
+        && statsMapOk(d.get('hours', {}), o.get('hours', {}), ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23']);
     }
 
     match /stats/{day} {
@@ -231,7 +232,7 @@ service cloud.firestore {
         && request.resource.data.visitors in [0, 1]
         && statsMaps(request.resource.data, {});
       allow update: if day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.keys().hasOnly(['date', 'views', 'visitors', 'pages', 'sources', 'devices'])
+        && request.resource.data.keys().hasOnly(['date', 'views', 'visitors', 'pages', 'sources', 'devices', 'hours'])
         && request.resource.data.date == day
         && request.resource.data.views == resource.data.views + 1
         && (request.resource.data.visitors == resource.data.visitors
