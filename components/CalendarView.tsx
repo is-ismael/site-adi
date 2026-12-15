@@ -14,7 +14,7 @@ import type { Department, EventItem } from "@/lib/types";
 type Filter = "Todos" | Department;
 
 const MIN_MONTH = 2026 * 12; // janeiro de 2026
-const STEP = 3; // meses acrescentados a cada vez
+const STEP = 4; // meses acrescentados a cada vez (par: mantém ímpares à esquerda no desktop)
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function CalendarView() {
@@ -47,7 +47,9 @@ export default function CalendarView() {
     setToday(todayISO());
     setCur(c);
     setMax(mx);
-    setRange({ start: Math.max(MIN_MONTH, c - 2), end: Math.min(mx, c + 3) });
+    // Início sempre num mês ímpar (índice par desde jan/2026), para alinhar as 2 colunas.
+    const s = Math.max(MIN_MONTH, c - 2);
+    setRange({ start: MIN_MONTH + Math.floor((s - MIN_MONTH) / 2) * 2, end: Math.min(mx, c + 3) });
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -273,6 +275,7 @@ export default function CalendarView() {
       {range && (
         <div style={{ overflowAnchor: "none" }}>
           <div ref={topRef} aria-hidden="true" className="h-px" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 lg:px-4">
           {months.map((idx) => {
             const y = Math.floor(idx / 12);
             const m = idx % 12;
@@ -287,7 +290,7 @@ export default function CalendarView() {
               >
                 <h2
                   style={{ top: stickyTop }}
-                  className="sticky z-20 border-b border-slate-200 bg-[#F8FAFC]/90 px-4 py-2 text-xl font-bold text-slate-900 backdrop-blur-sm"
+                  className="sticky z-20 border-b lg:static lg:px-0 border-slate-200 bg-[#F8FAFC]/90 px-4 py-2 text-xl font-bold text-slate-900 backdrop-blur-sm"
                 >
                   {name} de {y}
                 </h2>
@@ -309,7 +312,7 @@ export default function CalendarView() {
                       <div
                         key={i}
                         aria-current={isToday ? "date" : undefined}
-                        className={`min-h-14 min-w-0 overflow-hidden border-b border-r p-1 lg:min-h-28 lg:p-1.5 ${
+                        className={`min-h-14 min-w-0 overflow-hidden border-b border-r p-1 lg:min-h-28 lg:p-1 ${
                           isToday
                             ? "relative border-slate-200 bg-blue-50 shadow-[inset_0_0_0_2px_#2563EB]"
                             : "border-slate-200"
@@ -337,6 +340,7 @@ export default function CalendarView() {
               </section>
             );
           })}
+          </div>
           <div ref={bottomRef} aria-hidden="true" className="h-px" />
         </div>
       )}

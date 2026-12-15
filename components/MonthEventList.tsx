@@ -27,19 +27,11 @@ export default function MonthEventList({
               <button
                 type="button"
                 onClick={() => onOpen(ev)}
-                className="flex min-h-11 w-full min-w-0 flex-col items-start gap-1 rounded-[10px] border border-slate-200 bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+                style={{ backgroundColor: c.bg, borderColor: c.border, borderLeftColor: c.strong }}
+                className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-[10px] border border-l-8 p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
               >
-                <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
-                  {shortDateBR(ev.date)}{ev.time && ` · ${ev.time}`}
-                  <span
-                    style={{ backgroundColor: c.bg, borderColor: c.border }}
-                    className="rounded border px-1.5 text-xs font-bold uppercase text-slate-900"
-                  >
-                    {ev.department}
-                  </span>
-                </span>
+                <span className="text-sm font-bold text-slate-700">{shortDateBR(ev.date)}</span>
                 <span className="block break-words text-base font-bold text-slate-900">{ev.title}</span>
-                <span className="block break-words text-sm text-slate-500">{ev.location}</span>
               </button>
             </li>
           );
