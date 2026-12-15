@@ -23,6 +23,7 @@ function Manager() {
   const [linkLabel, setLinkLabel] = useState("");
   const [endDate, setEndDate] = useState(() => addDaysISO(todayISO(), 7));
   const [pinned, setPinned] = useState(false);
+  const [showPublished, setShowPublished] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,7 @@ function Manager() {
     setLinkLabel("");
     setEndDate(addDaysISO(todayISO(), 7));
     setPinned(false);
+    setShowPublished(false);
   }
 
   function startEdit(n: Notice) {
@@ -61,6 +63,7 @@ function Manager() {
     setLinkLabel(n.linkLabel);
     setEndDate(n.endDate);
     setPinned(n.pinned);
+    setShowPublished(n.showPublished);
     setMsg("");
     setErr("");
   }
@@ -91,7 +94,7 @@ function Manager() {
     }
     setBusy(true);
     try {
-      await saveNotice({ title, text, department: dept, link: l, linkLabel, endDate, pinned }, user.uid, editId);
+      await saveNotice({ title, text, department: dept, link: l, linkLabel, endDate, pinned, showPublished }, user.uid, editId);
       setMsg(editId ? "Aviso atualizado." : "Aviso publicado.");
       reset();
       await load();
@@ -167,6 +170,10 @@ function Manager() {
         <label className="flex min-h-11 items-center gap-2 font-semibold">
           <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="h-5 w-5" />
           Fixar no topo
+        </label>
+        <label className="flex min-h-11 items-center gap-2 font-semibold">
+          <input type="checkbox" checked={showPublished} onChange={(e) => setShowPublished(e.target.checked)} className="h-5 w-5" />
+          Mostrar data de publicação
         </label>
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">

@@ -64,8 +64,10 @@ function IconeCalendario() {
   );
 }
 
+/** Evento: data curta. Comunicado: "há N dias" só com showPublished (RN16). */
 function meta(it: Item): string {
-  return it.kind === "notice" ? tempoRelativo(it.data.updatedAt) : shortDateBR(it.data.date);
+  if (it.kind === "event") return shortDateBR(it.data.date);
+  return it.data.showPublished ? tempoRelativo(it.data.updatedAt) : "";
 }
 
 /** Mural de avisos (§3, item 3): carrossel de comunicados ativos e eventos dos próximos 7 dias. */
@@ -210,11 +212,13 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
 
           {/* Detalhes */}
           <div key={`d-${item.id}`} className="mural-slide flex min-w-0 flex-col gap-3 py-1">
-            <p className="text-sm font-bold text-brand" aria-live={pausado ? "polite" : "off"}>
-              {item.kind === "event"
-                ? `${shortDateBR(item.data.date)} · ${item.data.time} · ${item.data.location}`
-                : `Publicado ${tempoRelativo(item.data.updatedAt)}`}
-            </p>
+            {(item.kind === "event" || item.data.showPublished) && (
+              <p className="text-sm font-bold text-brand" aria-live={pausado ? "polite" : "off"}>
+                {item.kind === "event"
+                  ? `${shortDateBR(item.data.date)} · ${item.data.time} · ${item.data.location}`
+                  : `Publicado ${tempoRelativo(item.data.updatedAt)}`}
+              </p>
+            )}
             {item.kind === "notice" && item.data.text && (
               <p className="line-clamp-6 whitespace-pre-wrap break-words text-base">{item.data.text}</p>
             )}

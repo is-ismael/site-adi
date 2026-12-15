@@ -242,6 +242,7 @@ function toNotice(id: string, x: DocumentData): Notice {
     linkLabel: x.linkLabel ?? "",
     endDate: x.endDate,
     pinned: x.pinned === true,
+    showPublished: x.showPublished === true,
     updatedBy: x.updatedBy,
     updatedAt: toDate(x.updatedAt),
   };
@@ -278,6 +279,7 @@ export async function saveNotice(input: NoticeInput, uid: string, id?: string): 
     linkLabel: link ? input.linkLabel.trim() : "",
     endDate: input.endDate,
     pinned: input.pinned === true,
+    showPublished: input.showPublished === true,
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   };
