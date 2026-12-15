@@ -34,7 +34,13 @@ export default function CalendarView() {
   const [ready, setReady] = useState(false);
   const [offsets, setOffsets] = useState({ hdr: 0, bar: 0 });
 
+  // Degradê da barra de filtros: lados com pílulas escondidas (celular).
+  const [fade, setFade] = useState({ l: false, r: false });
+  // Mês atual visível na tela? Se não, a direção ("up" ou "down") indica para onde voltar.
+  const [atCurrent, setAtCurrent] = useState<{ visible: boolean; dir: "up" | "down" }>({ visible: true, dir: "down" });
+
   const barRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevHeight = useRef<number | null>(null);
@@ -91,6 +97,30 @@ export default function CalendarView() {
       ro?.disconnect();
     };
   }, [range]);
+
+  // Mostra o degradê só no lado em que há pílulas escondidas.
+  const updateFade = useCallback(() => {
+    const el = groupRef.current;
+    if (!el) return;
+    const l = el.scrollLeft > 0;
+    const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setFade((f) => (f.l === l && f.r === r ? f : { l, r }));
+  }, []);
+
+  useEffect(() => {
+    const el = groupRef.current;
+    if (!el) return;
+    updateFade();
+    el.addEventListener("scroll", updateFade, { passive: true });
+    window.addEventListener("resize", updateFade);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateFade) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", updateFade);
+      window.removeEventListener("resize", updateFade);
+      ro?.disconnect();
+    };
+  }, [updateFade]);
 
   const scrollToCurrent = useCallback(
     (smooth: boolean) => {
@@ -167,8 +197,33 @@ export default function CalendarView() {
   }, [events, filter]);
 
   const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
-  const pillBase = `inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-base font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
+  const pillBase = `inline-flex min-h-11 paisagem:min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-base font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
   const stickyTop = offsets.hdr + offsets.bar;
+
+  // Observa o mês atual abaixo das partes fixas (header + barra) para mudar o botão "Hoje".
+  useEffect(() => {
+    if (!range) return;
+    const el = document.getElementById(`mes-${cur}`);
+    if (!el) {
+      // Mês atual fora da janela renderizada: a direção vem da posição na janela.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAtCurrent({ visible: false, dir: cur < range.start ? "up" : "down" });
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          const top = en.rootBounds?.top ?? 0;
+          const above = en.boundingClientRect.bottom <= top;
+          setAtCurrent({ visible: en.isIntersecting, dir: above ? "up" : "down" });
+        }
+      },
+      { rootMargin: `-${Math.round(stickyTop)}px 0px 0px 0px` },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [range, cur, stickyTop]);
 
   const months: number[] = [];
   if (range) for (let i = range.start; i <= range.end; i++) months.push(i);
@@ -187,11 +242,14 @@ export default function CalendarView() {
         style={{ top: offsets.hdr }}
         className="sticky z-30 mt-4 border-b border-slate-200 bg-[#F8FAFC]/85 backdrop-blur-md"
       >
-        <div className="flex items-center gap-2 px-4 py-2">
+        <div className="flex items-center gap-2 px-4 py-2 paisagem:py-0.5">
           <div
             role="group"
             aria-label="Departamento"
-            className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            ref={groupRef}
+            className={`flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 paisagem:py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+              fade.l || fade.r ? "filter-fade" : ""
+            } ${fade.l ? "fade-l" : ""} ${fade.r ? "fade-r" : ""}`}
           >
             <button
               type="button"
@@ -227,10 +285,15 @@ export default function CalendarView() {
           </div>
           <button
             type="button"
+            aria-label="Voltar para o mês atual"
             onClick={() => scrollToCurrent(true)}
-            className={`min-h-11 shrink-0 rounded-full border border-[#2563EB] bg-white px-4 text-base font-bold text-[#2563EB] ${focus}`}
+            className={`min-h-11 paisagem:min-h-9 shrink-0 rounded-full border px-4 text-base font-bold transition-colors motion-reduce:transition-none ${focus} ${
+              atCurrent.visible
+                ? "border-[#2563EB] bg-white text-[#2563EB]"
+                : "hoje-away border-[#DC2626] bg-[#DC2626] text-white"
+            }`}
           >
-            Hoje
+            {atCurrent.visible ? "Hoje" : atCurrent.dir === "up" ? "↑ Hoje" : "↓ Hoje"}
           </button>
           {profile && (
             <button
@@ -290,7 +353,7 @@ export default function CalendarView() {
               >
                 <h2
                   style={{ top: stickyTop }}
-                  className="sticky z-20 border-b lg:static lg:px-0 border-slate-200 bg-[#F8FAFC]/90 px-4 py-2 text-xl font-bold text-slate-900 backdrop-blur-sm"
+                  className="sticky paisagem:static z-20 border-b lg:static lg:px-0 border-slate-200 bg-[#F8FAFC]/90 px-4 py-2 text-xl font-bold text-slate-900 backdrop-blur-sm"
                 >
                   {name} de {y}
                 </h2>

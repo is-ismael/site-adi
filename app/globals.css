@@ -21,6 +21,9 @@
   --shadow: 0 10px 30px #11283826;
 }
 
+/* Celular na horizontal (tela baixa): usado como `paisagem:` nas classes */
+@custom-variant paisagem (@media (orientation: landscape) and (max-height: 500px));
+
 @theme {
   --color-navy: #112838;
   --color-navy-2: #14202c;
@@ -264,14 +267,6 @@
 .btn-outline-light:hover {
   background-color: #ffffff26;
 }
-.hero-caption {
-  position: absolute;
-  left: 1rem;
-  bottom: 1.1rem;
-  max-width: 45%;
-  font-size: 0.9rem;
-  text-shadow: 0 1px 4px #000a;
-}
 .hero-dots {
   position: absolute;
   left: 50%;
@@ -502,6 +497,78 @@
   .hero-welcome {
     animation: none;
     opacity: 1;
+  }
+}
+
+/* Celular na horizontal: o hero cabe na primeira tela (100svh menos o cabeçalho de ~49 px) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero {
+    height: calc(100svh - 49px);
+    min-height: 0;
+  }
+  .hero-content {
+    gap: 0.35rem;
+    padding: 0.5rem 1rem 2.75rem;
+  }
+  .hero-seal {
+    padding: 0.15rem 0.7rem;
+    font-size: 0.7rem;
+  }
+  .hero-title {
+    max-width: 34ch;
+    font-size: clamp(1.1rem, 5.2vh, 1.6rem);
+    line-height: 1.2;
+  }
+  .hero-slogan {
+    display: none;
+  }
+  .hero-welcome {
+    max-width: 34rem;
+    margin-top: 0.25rem;
+    font-size: clamp(0.8rem, 3.6vh, 1rem);
+    line-height: 1.35;
+  }
+  .hero-dots {
+    bottom: 0;
+    gap: 0;
+  }
+  .hero-dot {
+    min-height: 32px;
+    width: 1.6rem;
+  }
+  .hero-scroll {
+    right: 0.5rem;
+    bottom: 0;
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Calendário: degradê nas bordas da barra de filtros quando há pílulas escondidas */
+.filter-fade {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}
+.filter-fade.fade-l {
+  --fade-l: 24px;
+}
+.filter-fade.fade-r {
+  --fade-r: 32px;
+}
+
+/* Calendário: botão "Hoje" quando o mês atual está fora da tela (pulso suave) */
+.hoje-away {
+  animation: hoje-pulse 2s ease-in-out infinite;
+}
+@keyframes hoje-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 #dc262666; }
+  50% { box-shadow: 0 0 0 6px #dc262600; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoje-away {
+    animation: none;
   }
 }
 

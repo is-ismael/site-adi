@@ -74,8 +74,8 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-linear-to-b from-navy/95 to-navy-2/95 text-white shadow-lg backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-0 px-3 py-3 min-[900px]:gap-x-4 min-[900px]:gap-y-3 min-[900px]:px-4">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-linear-to-b from-navy/95 to-navy-2/95 text-white shadow-lg backdrop-blur-md paisagem:max-h-svh paisagem:overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-0 px-3 py-3 paisagem:py-1 min-[900px]:gap-x-4 min-[900px]:gap-y-3 min-[900px]:px-4">
         <Link
           href="/"
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
@@ -85,7 +85,7 @@ export default function Header() {
             alt=""
             width={56}
             height={56}
-            className="h-10 w-10 shrink-0 min-[900px]:h-14 min-[900px]:w-14"
+            className="h-10 w-10 shrink-0 paisagem:h-8 paisagem:w-8 min-[900px]:h-14 min-[900px]:w-14 min-[900px]:paisagem:h-10 min-[900px]:paisagem:w-10"
           />
           <span className="min-w-0">
             <span className="font-title block truncate text-base leading-tight font-bold sm:text-lg min-[900px]:overflow-visible min-[900px]:whitespace-normal">
@@ -105,7 +105,7 @@ export default function Header() {
           aria-expanded={open}
           aria-controls="menu-principal"
           aria-label={open ? "Fechar menu" : "Abrir menu"}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-white/40 text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:hidden"
+          className="inline-flex h-11 w-11 shrink-0 paisagem:h-10 paisagem:min-h-10 items-center justify-center rounded-[10px] border border-white/40 text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:hidden"
         >
           <svg
             viewBox="0 0 24 24"

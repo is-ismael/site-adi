@@ -28,7 +28,6 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
     return () => window.clearTimeout(id);
   }, [active, count, hidden, go]);
 
-  const caption = photos[active]?.caption ?? "";
 
   return (
     <section
@@ -73,7 +72,6 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
         </p>
       </div>
 
-      {caption && <p className="hero-caption">{caption}</p>}
 
       {count > 1 && (
         <div className="hero-dots">
