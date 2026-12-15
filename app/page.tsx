@@ -42,7 +42,7 @@ export default function HomePage() {
         </section>
 
         <div className="mt-10">
-          <NoticeBoard />
+          <NoticeBoard photos={photos} />
         </div>
 
         <section

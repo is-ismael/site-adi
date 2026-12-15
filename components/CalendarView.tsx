@@ -5,6 +5,7 @@ import { useAuth } from "./AuthProvider";
 import EventCard from "./EventCard";
 import EventDetails from "./EventDetails";
 import EventForm from "./EventForm";
+import MonthEventList from "./MonthEventList";
 import { friendlyError, listEventsByYear } from "@/lib/data";
 import { MONTHS, WEEKDAYS, currentYear, monthCells } from "@/lib/dates";
 import { FILTER_DEPARTMENTS } from "@/lib/departments";
@@ -51,6 +52,17 @@ export default function CalendarView() {
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.time.localeCompare(b.time));
     return map;
+  }, [events, filter]);
+
+  // Eventos filtrados de cada mês (0 = janeiro), em ordem de data e horário (lista do celular).
+  const byMonth = useMemo(() => {
+    const lists: EventItem[][] = Array.from({ length: 12 }, () => []);
+    for (const ev of events ?? []) {
+      if (filter !== "Todos" && ev.department !== filter) continue;
+      lists[Number(ev.date.slice(5, 7)) - 1].push(ev);
+    }
+    for (const l of lists) l.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    return lists;
   }, [events, filter]);
 
   function onYearChange(text: string) {
@@ -162,6 +174,7 @@ export default function CalendarView() {
                   );
                 })}
               </div>
+              <MonthEventList monthName={name} events={byMonth[m]} onOpen={setSelected} />
             </section>
           ))}
         </div>

@@ -1,22 +1,42 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import EventDetails from "@/components/EventDetails";
+import { asset } from "@/lib/asset";
 import { listActiveNotices, listUpcomingEvents } from "@/lib/data";
 import { shortDateBR } from "@/lib/dates";
 import { DEPT_COLORS } from "@/lib/departments";
+import type { Photo } from "@/lib/photos";
 import type { Department, EventItem, Notice } from "@/lib/types";
 
 type Estado<T> = { status: "loading" } | { status: "ok"; items: T[] } | { status: "error" };
 
+type Item =
+  | { kind: "notice"; id: string; data: Notice }
+  | { kind: "event"; id: string; data: EventItem };
+
+const INTERVALO = 6000;
+
 const linkCls = "font-bold text-brand underline underline-offset-2 hover:text-navy";
+
+/** "hoje", "ontem", "há N dias", "há N semanas" a partir de uma data. */
+function tempoRelativo(d: Date | null, agora: Date = new Date()): string {
+  if (!d) return "";
+  const dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.max(0, Math.round((dia(agora) - dia(d)) / 86400000));
+  if (dias === 0) return "hoje";
+  if (dias === 1) return "ontem";
+  if (dias < 7) return `há ${dias} dias`;
+  const sem = Math.floor(dias / 7);
+  return sem === 1 ? "há 1 semana" : `há ${sem} semanas`;
+}
 
 function Selo({ dep }: { dep: Department | null }) {
   const base =
     "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-900";
-  if (!dep) {
-    return <span className={`${base} border-slate-300 bg-slate-100`}>Geral</span>;
-  }
+  if (!dep) return <span className={`${base} border-slate-300 bg-slate-100`}>Geral</span>;
   const c = DEPT_COLORS[dep];
   return (
     <span className={base} style={{ backgroundColor: c.bg, borderColor: c.border }}>
@@ -25,10 +45,43 @@ function Selo({ dep }: { dep: Department | null }) {
   );
 }
 
-/** Mural de avisos (§3, item 3): comunicados ativos e eventos dos próximos 7 dias. */
-export default function NoticeBoard() {
+function IconeMegafone() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+      <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" />
+      <path d="M15 9a4 4 0 0 1 0 6" />
+      <path d="M18 6.5a8 8 0 0 1 0 11" />
+    </svg>
+  );
+}
+
+function IconeCalendario() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+function meta(it: Item): string {
+  return it.kind === "notice" ? tempoRelativo(it.data.updatedAt) : shortDateBR(it.data.date);
+}
+
+/** Mural de avisos (§3, item 3): carrossel de comunicados ativos e eventos dos próximos 7 dias. */
+export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
+  const router = useRouter();
   const [avisos, setAvisos] = useState<Estado<Notice>>({ status: "loading" });
   const [eventos, setEventos] = useState<Estado<EventItem>>({ status: "loading" });
+  const [idx, setIdx] = useState(0);
+  const [hover, setHover] = useState(false);
+  const [foco, setFoco] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [oculto, setOculto] = useState(false);
+  const [reduzido, setReduzido] = useState(false);
+  const [touchX, setTouchX] = useState<number | null>(null);
+  const [aberto, setAberto] = useState<EventItem | null>(null);
+  const [removidos, setRemovidos] = useState<string[]>([]);
 
   useEffect(() => {
     let vivo = true;
@@ -42,83 +95,202 @@ export default function NoticeBoard() {
     };
   }, []);
 
+  // prefers-reduced-motion e visibilidade da aba.
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onMq = () => setReduzido(mq.matches);
+    const onVis = () => setOculto(document.hidden);
+    onMq();
+    onVis();
+    mq.addEventListener("change", onMq);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      mq.removeEventListener("change", onMq);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  const itens: Item[] = [
+    ...(avisos.status === "ok"
+      ? avisos.items.map((n): Item => ({ kind: "notice", id: `n-${n.id}`, data: n }))
+      : []),
+    ...(eventos.status === "ok"
+      ? eventos.items
+          .filter((e) => !removidos.includes(e.id))
+          .map((e): Item => ({ kind: "event", id: `e-${e.id}`, data: e }))
+      : []),
+  ];
+  const total = itens.length;
+  const atual = total > 0 ? Math.min(idx, total - 1) : 0;
+  const pausado = hover || foco || manual || oculto;
+  const auto = !reduzido && !pausado && total > 1;
+
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => setIdx((i) => (i + 1) % total), INTERVALO);
+    return () => clearInterval(t);
+  }, [auto, total, atual]);
+
+  function ir(i: number) {
+    setIdx(((i % total) + total) % total);
+  }
+
+  function onTouchEnd(x: number) {
+    if (touchX === null || total < 2) return;
+    const dx = x - touchX;
+    setTouchX(null);
+    if (Math.abs(dx) >= 40) ir(atual + (dx < 0 ? 1 : -1));
+  }
+
+  const carregando = avisos.status === "loading" || eventos.status === "loading";
+  const erro = avisos.status === "error" && eventos.status === "error";
+  const item = itens[atual];
+  const foto = item && photos.length > 0 ? photos[atual % photos.length] : null;
+
   return (
     <section data-reveal className="reveal card p-4 sm:p-6" aria-labelledby="mural-titulo">
       <h2 id="mural-titulo" className="mb-5 text-center text-2xl font-bold">
         Mural de avisos
       </h2>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="min-w-0">
-          <h3 className="mb-3 text-lg font-bold">Comunicados</h3>
-          {avisos.status === "loading" && <p className="text-base">Carregando avisos...</p>}
-          {avisos.status === "error" && <p className="text-base">Não foi possível carregar os avisos.</p>}
-          {avisos.status === "ok" && avisos.items.length === 0 && (
-            <p className="text-base">
-              Nenhum aviso no momento.{" "}
-              <Link href="/calendario" className={linkCls}>
-                Veja o calendário completo.
-              </Link>
-            </p>
-          )}
-          {avisos.status === "ok" && avisos.items.length > 0 && (
-            <ul className="space-y-3">
-              {avisos.items.map((a) => (
-                <li key={a.id} className="min-w-0 rounded-xl border border-line bg-white p-4">
-                  <Selo dep={a.department} />
-                  <h4 className="mt-2 break-words text-lg font-bold">{a.title}</h4>
-                  {a.text && <p className="mt-1 break-words text-base">{a.text}</p>}
-                  {a.link && (
-                    <a
-                      href={a.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-secondary mt-3"
-                    >
-                      {a.linkLabel || "Saiba mais"}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+      {carregando && (
+        <div aria-busy="true">
+          <p className="mb-3 text-base">Carregando avisos...</p>
+          <div className="mural-skel h-[220px] w-full rounded-xl bg-slate-200 motion-safe:animate-pulse lg:h-[300px]" />
         </div>
+      )}
 
-        <div className="min-w-0">
-          <h3 className="mb-3 text-lg font-bold">Próximos 7 dias</h3>
-          {eventos.status === "loading" && <p className="text-base">Carregando eventos...</p>}
-          {eventos.status === "error" && <p className="text-base">Não foi possível carregar os eventos.</p>}
-          {eventos.status === "ok" && eventos.items.length === 0 && (
-            <p className="text-base">
-              Nenhum evento nos próximos 7 dias.{" "}
-              <Link href="/calendario" className={linkCls}>
-                Veja o calendário completo.
-              </Link>
+      {!carregando && erro && (
+        <p className="text-base text-slate-600">Não foi possível carregar os avisos.</p>
+      )}
+
+      {!carregando && !erro && total === 0 && (
+        <p className="text-base">
+          Nenhum aviso no momento.{" "}
+          <Link href="/calendario" className={linkCls}>
+            Veja o calendário completo.
+          </Link>
+        </p>
+      )}
+
+      {!carregando && item && (
+        <div
+          className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_300px]"
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          onFocus={() => setFoco(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFoco(false);
+          }}
+        >
+          {/* Destaque */}
+          <div
+            className="relative h-[220px] min-w-0 overflow-hidden rounded-xl bg-navy lg:h-auto lg:min-h-[300px]"
+            onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
+            onTouchEnd={(e) => onTouchEnd(e.changedTouches[0].clientX)}
+          >
+            <div key={item.id} className="mural-slide absolute inset-0">
+              {foto && (
+                <img src={asset(foto.src)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              )}
+              <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/40 to-black/10" />
+              <div className="absolute inset-x-0 bottom-0 min-w-0 p-4 sm:p-5">
+                <Selo dep={item.data.department} />
+                <p className="mt-2 line-clamp-3 break-words text-xl font-bold leading-tight text-white sm:text-2xl">
+                  {item.data.title}
+                </p>
+              </div>
+            </div>
+            {auto && (
+              <div className="absolute inset-x-0 top-0 h-1 bg-white/20" aria-hidden="true">
+                <div key={`${atual}-${auto}`} className="mural-bar h-full bg-gold" />
+              </div>
+            )}
+          </div>
+
+          {/* Detalhes */}
+          <div key={`d-${item.id}`} className="mural-slide flex min-w-0 flex-col gap-3 py-1">
+            <p className="text-sm font-bold text-brand" aria-live={pausado ? "polite" : "off"}>
+              {item.kind === "event"
+                ? `${shortDateBR(item.data.date)} · ${item.data.time} · ${item.data.location}`
+                : `Publicado ${tempoRelativo(item.data.updatedAt)}`}
             </p>
-          )}
-          {eventos.status === "ok" && eventos.items.length > 0 && (
-            <ul className="space-y-3">
-              {eventos.items.map((e) => (
-                <li key={e.id} className="min-w-0">
-                  <Link
-                    href="/calendario"
-                    className="block min-w-0 rounded-xl border border-line bg-white p-4 transition-colors hover:border-brand"
+            {item.kind === "notice" && item.data.text && (
+              <p className="line-clamp-6 whitespace-pre-wrap break-words text-base">{item.data.text}</p>
+            )}
+            {item.kind === "event" && (
+              <p className="line-clamp-6 whitespace-pre-wrap break-words text-base">
+                {item.data.description || "Sem descrição."}
+              </p>
+            )}
+            {item.kind === "notice" && item.data.link && (
+              <a
+                href={item.data.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary self-start"
+              >
+                {item.data.linkLabel || "Mais informações"}
+              </a>
+            )}
+            {item.kind === "event" && (
+              <button type="button" className="btn-secondary self-start" onClick={() => setAberto(item.data)}>
+                Mais informações
+              </button>
+            )}
+          </div>
+
+          {/* Lista */}
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-lg font-bold">Em destaque</h3>
+              {total > 1 && !reduzido && (
+                <button
+                  type="button"
+                  aria-pressed={manual}
+                  onClick={() => setManual((v) => !v)}
+                  className="min-h-11 rounded-[10px] border border-line px-3 text-sm font-bold text-slate-800 hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                >
+                  {manual ? "Continuar" : "Pausar"}
+                </button>
+              )}
+            </div>
+            <ul className="mural-lista flex max-h-[19rem] flex-col gap-1 overflow-y-auto" aria-label="Itens do mural">
+              {itens.map((it, i) => (
+                <li key={it.id} className="min-w-0">
+                  <button
+                    type="button"
+                    aria-current={i === atual ? "true" : undefined}
+                    onClick={() => ir(i)}
+                    className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                      i === atual
+                        ? "border-brand bg-blue-50 text-brand"
+                        : "border-transparent hover:bg-slate-100"
+                    }`}
                   >
-                    <p className="text-sm font-bold text-brand">
-                      {shortDateBR(e.date)} · {e.time}
-                    </p>
-                    <div className="mt-2">
-                      <Selo dep={e.department} />
-                    </div>
-                    <h4 className="mt-2 break-words text-lg font-bold">{e.title}</h4>
-                    <p className="break-words text-sm">{e.location}</p>
-                  </Link>
+                    {it.kind === "notice" ? <IconeMegafone /> : <IconeCalendario />}
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold">{it.data.title}</span>
+                    <span className="shrink-0 text-xs text-slate-600">{meta(it)}</span>
+                  </button>
                 </li>
               ))}
             </ul>
-          )}
+          </div>
         </div>
-      </div>
+      )}
+
+      <EventDetails
+        event={aberto}
+        onClose={() => setAberto(null)}
+        onEdit={() => {
+          setAberto(null);
+          router.push("/calendario");
+        }}
+        onDeleted={(e) => {
+          setAberto(null);
+          setRemovidos((r) => [...r, e.id]);
+        }}
+      />
     </section>
   );
 }

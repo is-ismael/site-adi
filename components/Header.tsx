@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { signOutUser, useAuth } from "@/components/AuthProvider";
 import { asset } from "@/lib/asset";
 import { siteConfig } from "@/lib/site-config";
@@ -14,11 +15,16 @@ const MENU = [
   { href: "/ofertas", label: "Dízimos e ofertas" },
 ];
 
+// Abaixo de 900 px: links em coluna com 48 px; acima, linha como antes.
 const linkClass =
-  "inline-flex min-h-11 items-center rounded-[10px] px-3 text-[0.95rem] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2";
+  "inline-flex min-h-12 w-full items-center rounded-[10px] px-3 text-base font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto min-[900px]:text-[0.95rem]";
 
 const authClass =
-  "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-white/40 px-4 text-sm font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 sm:text-base";
+  "inline-flex min-h-12 w-full items-center justify-center rounded-[10px] border border-white/40 px-4 text-base font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto";
+
+// Painel mobile: abre com uma transição curta (desligada em prefers-reduced-motion).
+const navPanelTransition =
+  "transition-[opacity,translate,display] duration-200 transition-discrete starting:opacity-0 starting:-translate-y-2 motion-reduce:transition-none motion-reduce:starting:opacity-100 motion-reduce:starting:translate-y-0";
 
 export default function Header() {
   const pathname = usePathname();
@@ -26,14 +32,49 @@ export default function Header() {
   const { profile, loading } = useAuth();
   const current = pathname.replace(/\/$/, "") || "/";
 
+  const [open, setOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState(pathname);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const authRef = useRef<HTMLDivElement>(null);
+
+  // Fecha o menu ao mudar de rota (ajuste de estado durante a renderização, sem efeito).
+  if (pathname !== menuPath) {
+    setMenuPath(pathname);
+    setOpen(false);
+  }
+
+  // Esc, toque/clique fora do painel e do botão ☰ fecham o menu.
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      }
+    }
+    function onDown(e: PointerEvent) {
+      const target = e.target as Node;
+      const inside = [btnRef, navRef, authRef].some((r) => r.current?.contains(target));
+      if (!inside) setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
   async function handleSignOut() {
+    setOpen(false);
     await signOutUser();
     router.push("/");
   }
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-linear-to-b from-navy/95 to-navy-2/95 text-white shadow-lg backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-0 px-3 py-3 min-[900px]:gap-x-4 min-[900px]:gap-y-3 min-[900px]:px-4">
         <Link
           href="/"
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
@@ -43,29 +84,69 @@ export default function Header() {
             alt=""
             width={56}
             height={56}
-            className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+            className="h-10 w-10 shrink-0 min-[900px]:h-14 min-[900px]:w-14"
           />
           <span className="min-w-0">
-            <span className="font-title block text-base leading-tight font-bold sm:text-lg">
-              {siteConfig.churchName}
+            <span className="font-title block truncate text-base leading-tight font-bold sm:text-lg min-[900px]:overflow-visible min-[900px]:whitespace-normal">
+              <span className="min-[480px]:hidden">AD Itajubá - Missão</span>
+              <span className="hidden min-[480px]:inline">{siteConfig.churchName}</span>
             </span>
-            <span className="block text-xs leading-snug text-white/80 sm:text-sm">
+            <span className="hidden text-xs leading-snug text-white/80 min-[900px]:block sm:text-sm">
               {siteConfig.slogan}
             </span>
           </span>
         </Link>
 
-        <nav
-          aria-label="Navegação principal"
-          className="order-last w-full min-[900px]:order-none min-[900px]:w-auto"
+        <button
+          ref={btnRef}
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="menu-principal"
+          aria-label={open ? "Fechar menu" : "Abrir menu"}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-white/40 text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:hidden"
         >
-          <ul className="flex flex-wrap items-center gap-1">
+          <svg
+            viewBox="0 0 24 24"
+            width="24"
+            height="24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            {open ? (
+              <>
+                <path d="M6 6l12 12" />
+                <path d="M18 6L6 18" />
+              </>
+            ) : (
+              <>
+                <path d="M4 7h16" />
+                <path d="M4 12h16" />
+                <path d="M4 17h16" />
+              </>
+            )}
+          </svg>
+        </button>
+
+        <nav
+          id="menu-principal"
+          ref={navRef}
+          aria-label="Navegação principal"
+          className={`order-last w-full bg-navy px-2 pt-2 min-[900px]:order-none min-[900px]:block min-[900px]:w-auto min-[900px]:bg-transparent min-[900px]:p-0 ${
+            open ? "block" : "hidden"
+          } ${navPanelTransition}`}
+        >
+          <ul className="flex flex-col gap-1 pb-2 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-center min-[900px]:pb-0">
             {MENU.map((item) => {
               const isCurrent = item.href === current;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={() => setOpen(false)}
                     aria-current={isCurrent ? "page" : undefined}
                     className={`${linkClass} ${isCurrent ? "bg-white/15 text-gold" : ""}`}
                   >
@@ -77,10 +158,15 @@ export default function Header() {
           </ul>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          ref={authRef}
+          className={`order-last flex w-full flex-col gap-2 bg-navy px-2 pb-3 min-[900px]:order-none min-[900px]:flex min-[900px]:w-auto min-[900px]:shrink-0 min-[900px]:flex-row min-[900px]:items-center min-[900px]:bg-transparent min-[900px]:p-0 ${
+            open ? "flex" : "hidden"
+          }`}
+        >
           {loading ? null : profile ? (
             <>
-              <Link href="/admin" className={authClass}>
+              <Link href="/admin" onClick={() => setOpen(false)} className={authClass}>
                 Painel
               </Link>
               <button type="button" onClick={handleSignOut} className={authClass}>
@@ -88,7 +174,7 @@ export default function Header() {
               </button>
             </>
           ) : (
-            <Link href="/login" className={authClass}>
+            <Link href="/login" onClick={() => setOpen(false)} className={authClass}>
               Login
             </Link>
           )}

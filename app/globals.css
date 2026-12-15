@@ -461,3 +461,27 @@
     opacity: 1;
   }
 }
+
+/* === Mural === */
+.mural-slide {
+  animation: mural-in 0.4s ease-out both;
+}
+@keyframes mural-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.mural-bar {
+  width: 100%;
+  transform-origin: left;
+  animation: mural-bar 6s linear both;
+}
+@keyframes mural-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mural-slide,
+  .mural-bar {
+    animation: none;
+  }
+}
