@@ -4,16 +4,62 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
 import { asset } from "@/lib/asset";
-import { deleteNotice, friendlyError, listNoticesForAdmin, saveNotice } from "@/lib/data";
+import {
+  archiveNotice,
+  deleteNotice,
+  duplicateNotice,
+  friendlyError,
+  listNoticesForAdmin,
+  publishNotice,
+  saveNotice,
+} from "@/lib/data";
 import { DEPARTMENTS } from "@/lib/departments";
 import { addDaysISO, formatDateBR, todayISO } from "@/lib/dates";
 import { isAdmin } from "@/lib/permissions";
 import type { Department, Notice } from "@/lib/types";
 
+type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado";
+
+const SELOS: Record<Situacao, { label: string; cls: string }> = {
+  rascunho: { label: "Rascunho", cls: "bg-gray-200 text-gray-900" },
+  agendado: { label: "Agendado", cls: "bg-blue-100 text-blue-900" },
+  "no-ar": { label: "No ar", cls: "bg-green-100 text-green-900" },
+  encerrado: { label: "Encerrado", cls: "bg-amber-100 text-amber-900" },
+  retirado: { label: "Retirado do ar", cls: "bg-red-100 text-red-900" },
+};
+
+const FILTROS: { value: Situacao | "todos"; label: string }[] = [
+  { value: "todos", label: "Todos" },
+  { value: "no-ar", label: "No ar" },
+  { value: "agendado", label: "Agendados" },
+  { value: "rascunho", label: "Rascunhos" },
+  { value: "encerrado", label: "Encerrados" },
+  { value: "retirado", label: "Retirados" },
+];
+
+function situacao(n: Notice, today: string): Situacao {
+  if (n.status === "draft") return "rascunho";
+  if (n.status === "archived") return "retirado";
+  if (n.endDate < today) return "encerrado";
+  if (n.startDate && n.startDate > today) return "agendado";
+  return "no-ar";
+}
+
+function pad(v: number) {
+  return String(v).padStart(2, "0");
+}
+
+function formatCreated(d: Date | null): string {
+  if (!d) return "—";
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 const input = "rounded-[10px] border border-line px-3 min-h-11";
 
 function Manager() {
   const { user, profile } = useAuth();
+  const [filtro, setFiltro] = useState<Situacao | "todos">("todos");
+  const [startDate, setStartDate] = useState(() => todayISO());
   const admin = isAdmin(profile);
   const [items, setItems] = useState<Notice[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
@@ -52,6 +98,7 @@ function Manager() {
     setLink("");
     setLinkLabel("");
     setImageUrl("");
+    setStartDate(todayISO());
     setEndDate(addDaysISO(todayISO(), 7));
     setPinned(false);
     setShowPublished(false);
@@ -65,6 +112,7 @@ function Manager() {
     setLink(n.link);
     setLinkLabel(n.linkLabel);
     setImageUrl(n.imageUrl);
+    setStartDate(n.startDate || todayISO());
     setEndDate(n.endDate);
     setPinned(n.pinned);
     setShowPublished(n.showPublished);
@@ -72,9 +120,17 @@ function Manager() {
     setErr("");
   }
 
-  async function onSubmit(e: FormEvent) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
+    save("published");
+  }
+
+  async function save(status: "draft" | "published") {
     if (!user || !profile) return;
+    if (!title.trim()) {
+      setErr("Informe o título.");
+      return;
+    }
     setMsg("");
     setErr("");
     const dept: Department | null = admin ? (department === "" ? null : department) : profile.department;
@@ -85,6 +141,10 @@ function Manager() {
     const today = todayISO();
     if (endDate > addDaysISO(today, 90)) {
       setErr("A data de \"Mostrar até\" pode ser no máximo 90 dias à frente.");
+      return;
+    }
+    if (!startDate || startDate > endDate) {
+      setErr("A data de \"Publicar a partir de\" não pode ser depois de \"Mostrar até\".");
       return;
     }
     const l = link.trim();
@@ -103,8 +163,8 @@ function Manager() {
     }
     setBusy(true);
     try {
-      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, endDate, pinned, showPublished }, user.uid, editId);
-      setMsg(editId ? "Aviso atualizado." : "Aviso publicado.");
+      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished }, profile, editId);
+      setMsg(status === "draft" ? "Rascunho salvo." : startDate > today ? "Aviso agendado." : "Aviso publicado.");
       reset();
       await load();
     } catch (e2) {
@@ -127,7 +187,26 @@ function Manager() {
     }
   }
 
+  async function act(fn: () => Promise<void>, ok: string) {
+    if (!profile) return;
+    setMsg("");
+    setErr("");
+    try {
+      await fn();
+      setMsg(ok);
+      await load();
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  function onArchive(n: Notice) {
+    if (!window.confirm("Retirar este aviso do ar?")) return;
+    act(() => archiveNotice(n.id, profile!), "Aviso retirado do ar.");
+  }
+
   const today = todayISO();
+  const visiveis = items.filter((n) => filtro === "todos" || situacao(n, today) === filtro);
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
@@ -194,6 +273,10 @@ function Manager() {
           )}
         </div>
         <div className="flex flex-col gap-1">
+          <label htmlFor="av-inicio" className="font-semibold">Publicar a partir de</label>
+          <input id="av-inicio" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={input} />
+        </div>
+        <div className="flex flex-col gap-1">
           <label htmlFor="av-data" className="font-semibold">Mostrar até</label>
           <input id="av-data" type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={input} />
         </div>
@@ -206,8 +289,11 @@ function Manager() {
           Mostrar data de publicação
         </label>
         <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={busy} onClick={() => save("draft")} className="btn-secondary disabled:opacity-60">
+            Salvar rascunho
+          </button>
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
-            {busy ? "Salvando..." : editId ? "Salvar alterações" : "Publicar"}
+            {busy ? "Salvando..." : "Publicar"}
           </button>
           {editId && (
             <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
@@ -216,26 +302,47 @@ function Manager() {
       </form>
       {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
       {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
-      <ul className="mt-6 flex flex-col gap-3">
-        {items.map((n) => (
-          <li key={n.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <p className="font-bold break-words">
-                {n.pinned ? "(Fixado) " : ""}{n.title}
-              </p>
-              <p className="text-sm">
-                {n.department ?? "Geral"} · até {formatDateBR(n.endDate)}
-                {n.endDate < today ? " (vencido)" : ""}
-              </p>
-              {n.text && <p className="break-words">{n.text}</p>}
-            </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => startEdit(n)} className="btn-secondary">Editar</button>
-              <button type="button" onClick={() => onDelete(n)} className="btn-danger">Excluir</button>
-            </div>
-          </li>
-        ))}
-        {items.length === 0 && <li>Nenhum aviso cadastrado.</li>}
+      <div className="mt-6 flex flex-col gap-1">
+        <label htmlFor="av-filtro" className="font-semibold">Mostrar</label>
+        <select id="av-filtro" value={filtro} onChange={(e) => setFiltro(e.target.value as Situacao | "todos")} className={input + " self-start"}>
+          {FILTROS.map((f) => (
+            <option key={f.value} value={f.value}>{f.label}</option>
+          ))}
+        </select>
+      </div>
+      <ul className="mt-4 flex flex-col gap-3">
+        {visiveis.map((n) => {
+          const sit = situacao(n, today);
+          const selo = SELOS[sit];
+          return (
+            <li key={n.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="font-bold break-words">
+                  <span className={`mr-2 inline-block rounded-full px-3 py-1 text-sm font-semibold ${selo.cls}`}>{selo.label}</span>
+                  {n.pinned ? "(Fixado) " : ""}{n.title}
+                </p>
+                <p className="text-sm">
+                  {n.department ?? "Geral"} · No ar de {n.startDate ? formatDateBR(n.startDate) : "—"} até {formatDateBR(n.endDate)}
+                </p>
+                <p className="text-sm">Criado em {formatCreated(n.createdAt)} por {n.createdByName || "—"}</p>
+                {n.updatedByName && <p className="text-sm">Alterado por {n.updatedByName}</p>}
+                {n.text && <p className="break-words">{n.text}</p>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => startEdit(n)} className="btn-secondary">Editar</button>
+                {(sit === "rascunho" || sit === "retirado") && (
+                  <button type="button" onClick={() => act(() => publishNotice(n.id, profile!), "Aviso publicado.")} className="btn-primary">Publicar</button>
+                )}
+                {(sit === "no-ar" || sit === "agendado") && (
+                  <button type="button" onClick={() => onArchive(n)} className="btn-secondary">Retirar do ar</button>
+                )}
+                <button type="button" onClick={() => act(() => duplicateNotice(n, profile!), "Rascunho criado.")} className="btn-secondary">Duplicar</button>
+                {admin && <button type="button" onClick={() => onDelete(n)} className="btn-danger">Excluir</button>}
+              </div>
+            </li>
+          );
+        })}
+        {visiveis.length === 0 && <li>Nenhum aviso encontrado.</li>}
       </ul>
     </div>
   );

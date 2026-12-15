@@ -18,10 +18,9 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-/** Link de rota: pelas coordenadas; sem elas, pelo endereço (§2.2). */
+/** Link de rota: sempre pelo endereço escrito, nunca pelas coordenadas (§2.2, RN09). */
 function linkRota(c: Congregation): string {
-  const destino = c.lat !== null && c.lng !== null ? `${c.lat},${c.lng}` : encodeURIComponent(c.location);
-  return `https://www.google.com/maps/dir/?api=1&destination=${destino}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(c.location)}`;
 }
 
 function IconePin() {
@@ -64,7 +63,7 @@ function IconeRota() {
 }
 
 const BOTAO =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
 
 function Conteudo() {
   const params = useSearchParams();
@@ -205,8 +204,9 @@ function Conteudo() {
             <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {lista.map(({ c, km }) => {
                 const temLoc = c.lat !== null && c.lng !== null;
+                const sede = c.name.startsWith("Templo Sede");
                 return (
-                  <li key={c.id} className="card flex flex-col p-5">
+                  <li key={c.id} className={`card flex flex-col p-5${sede ? " sm:col-span-2" : ""}`}>
                     <h2 className="font-title text-lg font-bold">{c.name}</h2>
                     {km !== null && (
                       <p className="mt-1 text-sm font-semibold text-navy">
@@ -219,47 +219,53 @@ function Conteudo() {
                     <p className="mt-1 text-base">
                       <span className="font-semibold">Pastor local:</span> {c.pastorName}
                     </p>
-                    {c.services.length > 0 ? (
-                      <ul className="mt-2 text-base">
-                        {c.services.map((s, i) => (
-                          <li key={i}>
-                            {s.day} · {s.time}
-                            {s.label ? ` · ${s.label}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-2 text-base">Horários não informados</p>
-                    )}
+                    <div className="mt-auto grid grid-cols-[1fr_auto] items-end gap-3 pt-4">
+                      <div className="min-w-0">
+                        {c.services.length > 0 ? (
+                          <ul className="text-base">
+                            {c.services.map((s, i) => (
+                              <li key={i} className="mt-1 first:mt-0">
+                                <span className="font-semibold">
+                                  {s.day} · {s.time}
+                                </span>
+                                {s.label && <p className="text-sm break-words">{s.label}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-base text-gray-600">Horários não informados</p>
+                        )}
+                      </div>
 
-                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                      {temLoc ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            mapaRef.current?.focusCongregation(c.id);
-                            const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                            document
-                              .getElementById("mapa-cong")
-                              ?.scrollIntoView?.({ block: "center", behavior: suave ? "smooth" : "auto" });
-                          }}
-                          className={`${BOTAO} border border-line bg-white text-navy`}
+                      <div className="flex flex-col gap-2">
+                        {temLoc ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              mapaRef.current?.focusCongregation(c.id);
+                              const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                              document
+                                .getElementById("mapa-cong")
+                                ?.scrollIntoView?.({ block: "center", behavior: suave ? "smooth" : "auto" });
+                            }}
+                            className={`${BOTAO} border border-line bg-white text-navy`}
+                          >
+                            <IconePin />
+                            Ver no mapa
+                          </button>
+                        ) : (
+                          <p className="text-sm italic">Localização não cadastrada</p>
+                        )}
+                        <a
+                          href={linkRota(c)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${BOTAO} bg-navy text-white`}
                         >
-                          <IconePin />
-                          Ver no mapa
-                        </button>
-                      ) : (
-                        <p className="w-full text-base italic">Localização não cadastrada</p>
-                      )}
-                      <a
-                        href={linkRota(c)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${BOTAO} bg-navy text-white`}
-                      >
-                        <IconeRota />
-                        Como chegar
-                      </a>
+                          <IconeRota />
+                          Como chegar
+                        </a>
+                      </div>
                     </div>
                   </li>
                 );

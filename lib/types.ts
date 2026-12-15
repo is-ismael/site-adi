@@ -38,6 +38,8 @@ export interface Congregation {
 
 export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updatedAt">;
 
+export type NoticeStatus = "draft" | "published" | "archived";
+
 export interface Notice {
   id: string;
   title: string;
@@ -45,15 +47,24 @@ export interface Notice {
   department: Department | null; // null = Geral
   link: string; // "" ou https://
   linkLabel: string;
+  startDate: string; // "AAAA-MM-DD" ou "" (já começou)
   endDate: string; // "AAAA-MM-DD"
+  status: NoticeStatus;
   pinned: boolean;
   showPublished: boolean; // mostra "Publicado …" no mural (RN16)
   imageUrl: string; // "" ou https://… ou /avisos/… (RN16)
+  createdBy: string;
+  createdByName: string;
+  createdAt: Date | null;
   updatedBy: string;
+  updatedByName: string;
   updatedAt: Date | null;
 }
 
-export type NoticeInput = Omit<Notice, "id" | "updatedBy" | "updatedAt">;
+export type NoticeInput = Omit<
+  Notice,
+  "id" | "createdBy" | "createdByName" | "createdAt" | "updatedBy" | "updatedByName" | "updatedAt"
+>;
 
 export interface PrayerRequest {
   id: string;

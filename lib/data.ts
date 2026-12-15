@@ -240,11 +240,17 @@ function toNotice(id: string, x: DocumentData): Notice {
     department: x.department ?? null,
     link: x.link ?? "",
     linkLabel: x.linkLabel ?? "",
+    startDate: x.startDate ?? "",
     endDate: x.endDate,
+    status: x.status === "draft" || x.status === "archived" ? x.status : "published",
     pinned: x.pinned === true,
     showPublished: x.showPublished === true,
     imageUrl: x.imageUrl ?? "",
+    createdBy: x.createdBy ?? "",
+    createdByName: x.createdByName ?? "",
+    createdAt: toDate(x.createdAt),
     updatedBy: x.updatedBy,
+    updatedByName: x.updatedByName ?? "",
     updatedAt: toDate(x.updatedAt),
   };
 }
@@ -254,10 +260,16 @@ function sortNotices(a: Notice, b: Notice): number {
   return (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0);
 }
 
-/** Avisos ainda válidos (endDate >= hoje): fixados primeiro, depois os mais novos. */
+/** No ar hoje: published, startDate <= hoje <= endDate. Fixados primeiro, depois os mais novos. */
 export async function listActiveNotices(): Promise<Notice[]> {
-  const snap = await getDocs(query(collection(getDb(), "notices"), where("endDate", ">=", todayISO())));
-  return snap.docs.map((d) => toNotice(d.id, d.data())).sort(sortNotices);
+  const today = todayISO();
+  const snap = await getDocs(
+    query(collection(getDb(), "notices"), where("status", "==", "published"), where("endDate", ">=", today)),
+  );
+  return snap.docs
+    .map((d) => toNotice(d.id, d.data()))
+    .filter((n) => !n.startDate || n.startDate <= today)
+    .sort(sortNotices);
 }
 
 /** Admin: todos; Líder: só os do seu departamento. Inclui vencidos. */
@@ -267,10 +279,16 @@ export async function listNoticesForAdmin(profile: Profile): Promise<Notice[]> {
     profile.role === "admin"
       ? await getDocs(col)
       : await getDocs(query(col, where("department", "==", profile.department)));
-  return snap.docs.map((d) => toNotice(d.id, d.data())).sort(sortNotices);
+  return snap.docs
+    .map((d) => toNotice(d.id, d.data()))
+    .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
 }
 
-export async function saveNotice(input: NoticeInput, uid: string, id?: string): Promise<void> {
+function noticeStamp(profile: Profile) {
+  return { updatedBy: profile.uid, updatedByName: profile.name, updatedAt: serverTimestamp() };
+}
+
+export async function saveNotice(input: NoticeInput, profile: Profile, id?: string): Promise<void> {
   const link = input.link.trim();
   const data = {
     title: input.title.trim(),
@@ -278,17 +296,57 @@ export async function saveNotice(input: NoticeInput, uid: string, id?: string): 
     department: input.department,
     link,
     linkLabel: link ? input.linkLabel.trim() : "",
+    startDate: input.startDate ?? "",
     endDate: input.endDate,
+    status: input.status,
     pinned: input.pinned === true,
     showPublished: input.showPublished === true,
     imageUrl: (input.imageUrl ?? "").trim(),
-    updatedBy: uid,
-    updatedAt: serverTimestamp(),
+    ...noticeStamp(profile),
   };
-  if (id) await setDoc(doc(getDb(), "notices", id), data);
-  else await addDoc(collection(getDb(), "notices"), data);
+  // Edição por updateDoc: createdBy/createdByName/createdAt ficam como estão.
+  if (id) await updateDoc(doc(getDb(), "notices", id), data);
+  else
+    await addDoc(collection(getDb(), "notices"), {
+      ...data,
+      createdBy: profile.uid,
+      createdByName: profile.name,
+      createdAt: serverTimestamp(),
+    });
 }
 
+/** Rascunho ou retirado → publicado. */
+export async function publishNotice(id: string, profile: Profile): Promise<void> {
+  await updateDoc(doc(getDb(), "notices", id), { status: "published", ...noticeStamp(profile) });
+}
+
+/** Retira do ar (arquivado); continua no histórico. */
+export async function archiveNotice(id: string, profile: Profile): Promise<void> {
+  await updateDoc(doc(getDb(), "notices", id), { status: "archived", ...noticeStamp(profile) });
+}
+
+/** Cria um rascunho igual ao aviso (começa hoje; termina em 7 dias se já venceu). */
+export async function duplicateNotice(n: Notice, profile: Profile): Promise<void> {
+  const today = todayISO();
+  await saveNotice(
+    {
+      title: `${n.title} (cópia)`.slice(0, 80),
+      text: n.text,
+      department: n.department,
+      link: n.link,
+      linkLabel: n.linkLabel,
+      startDate: today,
+      endDate: n.endDate >= today ? n.endDate : addDaysISO(today, 7),
+      status: "draft",
+      pinned: n.pinned,
+      showPublished: n.showPublished,
+      imageUrl: n.imageUrl,
+    },
+    profile,
+  );
+}
+
+/** Só Admin (regra). */
 export async function deleteNotice(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "notices", id));
 }

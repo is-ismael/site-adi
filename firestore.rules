@@ -42,14 +42,20 @@ service cloud.firestore {
 
     // Aviso do mural (RN16). endDate é texto AAAA-MM-DD (o limite de 90 dias é conferido na tela).
     function validNotice(d) {
-      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'endDate', 'pinned', 'showPublished', 'imageUrl', 'updatedBy', 'updatedAt'])
-        && d.keys().hasAll(['title', 'text', 'department', 'link', 'linkLabel', 'endDate', 'pinned', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt'])
+        && d.keys().hasAll(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'updatedBy', 'updatedByName', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.text is string && d.text.size() <= 400
         && (d.department == null || (d.department is string && isDept(d.department)))
         && d.link is string && d.link.size() <= 300 && (d.link == '' || d.link.matches('^https://.+'))
         && d.linkLabel is string && d.linkLabel.size() <= 30
         && d.endDate is string && d.endDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.startDate is string && (d.startDate == '' || d.startDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))
+        && d.status in ['draft', 'published', 'archived']
+        && (!('createdBy' in d) || d.createdBy is string)
+        && (!('createdByName' in d) || (d.createdByName is string && d.createdByName.size() <= 80))
+        && (!('createdAt' in d) || d.createdAt is timestamp)
+        && d.updatedByName is string && d.updatedByName.size() <= 80
         && d.pinned is bool
         && (!('showPublished' in d) || d.showPublished is bool)
         && (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() <= 500
@@ -100,11 +106,17 @@ service cloud.firestore {
 
     // department null (Geral): só Admin (canManage(null) nunca vale para Líder).
     match /notices/{id} {
-      allow read: if true;
-      allow create: if validNotice(request.resource.data) && canManage(request.resource.data.department);
+      allow read: if resource.data.get('status', 'published') == 'published' || canManage(resource.data.department);
+      allow create: if validNotice(request.resource.data) && canManage(request.resource.data.department)
+        && request.resource.data.get('createdBy', null) == request.auth.uid
+        && request.resource.data.get('createdAt', null) == request.time
+        && request.resource.data.get('createdByName', null) is string;
       allow update: if validNotice(request.resource.data)
-        && canManage(resource.data.department) && canManage(request.resource.data.department);
-      allow delete: if canManage(resource.data.department);
+        && canManage(resource.data.department) && canManage(request.resource.data.department)
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
+        && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
+      allow delete: if isAdmin();
     }
 
     match /prayers/{id} {

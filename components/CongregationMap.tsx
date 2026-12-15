@@ -21,14 +21,15 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function popupHtml(c: Congregation, lat: number, lng: number): string {
+function popupHtml(c: Congregation): string {
   const horarios =
     c.services.length > 0
       ? `<ul style="margin:6px 0 0;padding-left:16px">${c.services
           .map((s) => `<li>${escapeHtml(s.day)} · ${escapeHtml(s.time)}${s.label ? " · " + escapeHtml(s.label) : ""}</li>`)
           .join("")}</ul>`
       : '<p style="margin:6px 0 0">Horários não informados</p>';
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  // Rota sempre pelo endereço escrito, nunca pelas coordenadas (§2.2).
+  const url = escapeHtml(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(c.location)}`);
   const icone =
     '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
   const botao =
@@ -84,7 +85,7 @@ const CongregationMap = forwardRef<CongregationMapHandle, Props>(function Congre
         title: c.name,
         icon: L.divIcon({ html: PIN_HTML, className: "", iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -28] }),
       }).addTo(map);
-      m.bindPopup(popupHtml(c, c.lat, c.lng));
+      m.bindPopup(popupHtml(c));
       markersRef.current.set(c.id, m);
       pts.push([c.lat, c.lng]);
     }
