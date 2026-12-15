@@ -68,7 +68,7 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
         </h1>
         <p className="hero-slogan">Desde 1933 pregando que Jesus Salva, Cura, Batiza e Voltará</p>
         <p className="hero-welcome">
-          Nosso desejo é ser uma bênção em sua vida e na de sua família. Com mais de 80 congregações na região, sempre
+          Nosso desejo é ser uma bênção em sua vida e na de sua família. Reunidos em 80 congregações pela região, sempre
           há um lugar perto de você para nos visitar. 🙏
         </p>
       </div>
