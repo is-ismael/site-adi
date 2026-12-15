@@ -17,7 +17,7 @@ export default function MonthEventList({
   if (events.length === 0) return null;
 
   return (
-    <div className="mt-4 border-t border-slate-200 pt-3 lg:hidden">
+    <div className="mx-3 mt-4 border-t border-slate-200 pt-3 lg:mx-0 lg:hidden">
       <h3 className="text-base font-bold text-slate-900">Eventos de {monthName}</h3>
       <ul className="mt-2 flex flex-col gap-2">
         {events.map((ev) => {

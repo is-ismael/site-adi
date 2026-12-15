@@ -146,13 +146,16 @@ export default function CalendarView() {
       {!events && !error && <p className="mt-6 text-slate-600">Carregando eventos...</p>}
 
       {events && (
-        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-6">
           {MONTHS.map((name, m) => (
-            <section key={name} className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
-              <h2 className="mb-3 text-lg font-bold text-slate-900">
+            <section
+              key={name}
+              className="min-w-0 max-lg:-mx-3 max-lg:border-0 max-lg:border-t max-lg:border-slate-200 max-lg:pt-4 max-lg:first:border-t-0 max-lg:first:pt-0 lg:rounded-2xl lg:border lg:border-[#E2E8F0] lg:bg-white lg:p-4"
+            >
+              <h2 className="mb-3 text-lg font-bold text-slate-900 max-lg:px-3">
                 {name} {year}
               </h2>
-              <div className="grid grid-cols-7 gap-1">
+              <div className="grid grid-cols-7 gap-0.5 lg:gap-1">
                 {WEEKDAYS.map((w) => (
                   <div key={w} className="text-center text-xs font-bold text-slate-500 sm:text-sm">
                     {w}
@@ -160,10 +163,10 @@ export default function CalendarView() {
                 ))}
                 {monthCells(year, m).map((day, i) => {
                   if (day === null)
-                    return <div key={i} className="min-h-12 rounded border border-dashed border-slate-200 bg-slate-50" />;
+                    return <div key={i} className="min-h-12 rounded-md border border-dashed border-slate-200 bg-slate-50 lg:rounded" />;
                   const iso = `${year}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
                   return (
-                    <div key={i} className="min-h-12 min-w-0 overflow-hidden rounded border border-slate-200 p-1">
+                    <div key={i} className="min-h-12 min-w-0 overflow-hidden rounded-md border border-slate-200 p-1 lg:rounded">
                       <div className="text-xs font-bold text-slate-800 sm:text-sm">{day}</div>
                       <div className="mt-1 flex flex-col gap-1">
                         {(byDay[iso] ?? []).map((ev) => (
