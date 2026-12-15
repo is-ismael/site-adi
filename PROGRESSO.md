@@ -1,0 +1,16 @@
+# Progresso
+
+| ID | Tarefa | Agente | Status |
+|---|---|---|---|
+| T01 | Esqueleto: configs, logo, fotos de exemplo, workflow | orquestrador | feito |
+| T02 | lib/firebase, types, departments, dates, permissions, data | dev-backend | feito |
+| T03 | AuthProvider, AdminGuard, firestore.rules | dev-backend | feito |
+| T04 | layout, globals.css, Header, Modal | dev-frontend | feito |
+| T05 ★ | Página inicial animada com fotos | dev-frontend (sonnet) | feito |
+| T06 ★ | Calendário | dev-frontend (sonnet) | feito |
+| T07 | Congregações, Pedidos, Ofertas | dev-frontend | feito |
+| T08 | Login, primeiro acesso, painel /admin | dev-backend | feito |
+| T09 | Revisão geral | revisor | feito |
+| T10 | GitHub: repositório, variáveis, Pages | orquestrador | a fazer |
+| T11 | Firebase: projeto, Firestore, app web, Auth, regras | orquestrador | a fazer |
+| T12 | Primeiro administrador e teste no ar | orquestrador + usuário | a fazer |
