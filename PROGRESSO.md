@@ -11,6 +11,7 @@
 | T07 | Congregações, Pedidos, Ofertas | dev-frontend | feito |
 | T08 | Login, primeiro acesso, painel /admin | dev-backend | feito |
 | T09 | Revisão geral | revisor | feito |
-| T10 | GitHub: repositório, variáveis, Pages | orquestrador | a fazer |
-| T11 | Firebase: projeto, Firestore, app web, Auth, regras | orquestrador | a fazer |
+| T10 | GitHub: repositório, variáveis, Pages | orquestrador | feito |
+| T11 | Firebase: projeto, Firestore, app web, Auth, regras | orquestrador | feito |
 | T12 | Primeiro administrador e teste no ar | orquestrador + usuário | a fazer |
+| T13 | Convites de cadastro, verificação de e-mail, recuperação de senha em 2 caminhos (RN13-RN15, CA20-CA22) | dev-backend | a fazer |

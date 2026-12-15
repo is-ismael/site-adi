@@ -1,11 +1,10 @@
-import { deleteApp, getApps, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
-  initializeAuth,
-  inMemoryPersistence,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  type User,
 } from "firebase/auth";
 import {
   addDoc,
@@ -18,18 +17,21 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import { firebaseConfig, getAuthClient, getDb } from "./firebase";
+import { getAuthClient, getDb } from "./firebase";
 import type {
   Congregation,
   CongregationInput,
   Department,
   EventInput,
   EventItem,
+  Invite,
+  PasswordHelp,
   PrayerRequest,
   Profile,
 } from "./types";
@@ -41,6 +43,13 @@ function toDate(v: unknown): Date | null {
   return v && typeof (v as { toDate?: unknown }).toDate === "function"
     ? (v as { toDate: () => Date }).toDate()
     : null;
+}
+
+/** Auth com os e-mails do Firebase em português (§5). */
+function authClient() {
+  const auth = getAuthClient();
+  auth.languageCode = "pt-BR";
+  return auth;
 }
 
 function checkPassword(password: string) {
@@ -204,7 +213,7 @@ export async function listUsers(): Promise<Profile[]> {
 
 function profileData(
   uid: string,
-  v: { name: string; email: string; role: "admin" | "leader"; department: Department | null },
+  v: { name: string; email: string; role: "admin" | "leader"; department: Department | null; invite?: string },
 ) {
   return {
     uid,
@@ -214,30 +223,8 @@ function profileData(
     department: v.role === "admin" ? null : v.department,
     active: true,
     createdAt: serverTimestamp(),
+    ...(v.invite ? { invite: v.invite } : {}),
   };
-}
-
-export async function createUser(v: {
-  name: string;
-  email: string;
-  password: string;
-  role: "admin" | "leader";
-  department: Department | null;
-}): Promise<void> {
-  checkPassword(v.password);
-  if (v.role === "leader" && !v.department) throw new UserMessageError("Escolha o departamento do líder.");
-  // Segunda instância: o Administrador continua logado na principal.
-  const existing = getApps().find((a) => a.name === "secundario");
-  const app = existing ?? initializeApp(firebaseConfig, "secundario");
-  try {
-    const auth = initializeAuth(app, { persistence: inMemoryPersistence });
-    const cred = await createUserWithEmailAndPassword(auth, v.email.trim(), v.password);
-    const uid = cred.user.uid;
-    await signOut(auth);
-    await setDoc(doc(getDb(), "users", uid), profileData(uid, v));
-  } finally {
-    await deleteApp(app);
-  }
 }
 
 export async function updateUser(
@@ -253,11 +240,11 @@ export async function updateUser(
 }
 
 export async function sendPasswordReset(email: string): Promise<void> {
-  await sendPasswordResetEmail(getAuthClient(), email.trim());
+  await sendPasswordResetEmail(authClient(), email.trim());
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
-  await signInWithEmailAndPassword(getAuthClient(), email.trim(), password);
+  await signInWithEmailAndPassword(authClient(), email.trim(), password);
 }
 
 // ---------- Primeiro acesso ----------
@@ -269,7 +256,7 @@ export async function isBootstrapped(): Promise<boolean> {
 
 export async function bootstrapAdmin(v: { name: string; email: string; password: string }): Promise<void> {
   checkPassword(v.password);
-  const auth = getAuthClient();
+  const auth = authClient();
   const cred = await createUserWithEmailAndPassword(auth, v.email.trim(), v.password);
   const uid = cred.user.uid;
   const db = getDb();
@@ -285,4 +272,149 @@ export async function bootstrapAdmin(v: { name: string; email: string; password:
   // Refaz a sessão para o AuthProvider ler o perfil já gravado.
   await signOut(auth);
   await signInWithEmailAndPassword(auth, v.email.trim(), v.password);
+  await sendVerificationSafe(auth.currentUser);
+}
+
+async function sendVerificationSafe(user: User | null): Promise<void> {
+  if (!user || user.emailVerified) return;
+  try {
+    await sendEmailVerification(user);
+  } catch {
+    // A pessoa pode pedir o reenvio na tela "Confirme seu e-mail".
+  }
+}
+
+export async function resendVerification(): Promise<void> {
+  const user = authClient().currentUser;
+  if (!user) throw new UserMessageError("Faça login novamente.");
+  await sendEmailVerification(user);
+}
+
+/** Recarrega o usuário e o token; devolve se o e-mail já foi verificado. */
+export async function refreshVerification(): Promise<boolean> {
+  const user = authClient().currentUser;
+  if (!user) return false;
+  await user.reload();
+  await user.getIdToken(true);
+  return user.emailVerified;
+}
+
+// ---------- Convites (RN13) ----------
+
+function toInvite(id: string, x: DocumentData): Invite {
+  return {
+    id,
+    role: x.role,
+    department: x.department ?? null,
+    expiresAt: toDate(x.expiresAt),
+    createdBy: x.createdBy,
+    createdAt: toDate(x.createdAt),
+    used: x.used === true,
+    usedBy: x.usedBy ?? null,
+    usedAt: toDate(x.usedAt),
+  };
+}
+
+export function isInviteUsable(i: Invite | null): i is Invite {
+  return !!i && !i.used && !!i.expiresAt && i.expiresAt.getTime() > Date.now();
+}
+
+export async function createInvite(v: {
+  role: "admin" | "leader";
+  department: Department | null;
+  days: number;
+}): Promise<string> {
+  const uid = authClient().currentUser?.uid;
+  if (!uid) throw new UserMessageError("Faça login novamente.");
+  if (v.role === "leader" && !v.department) throw new UserMessageError("Escolha o departamento do líder.");
+  const days = Math.min(7, Math.max(1, Math.floor(v.days)));
+  const ref = doc(collection(getDb(), "invites"));
+  await setDoc(ref, {
+    role: v.role,
+    department: v.role === "admin" ? null : v.department,
+    expiresAt: Timestamp.fromMillis(Date.now() + days * 86400000),
+    createdBy: uid,
+    createdAt: serverTimestamp(),
+    used: false,
+    usedBy: null,
+    usedAt: null,
+  });
+  return ref.id;
+}
+
+export async function listInvites(): Promise<Invite[]> {
+  const snap = await getDocs(query(collection(getDb(), "invites"), where("used", "==", false)));
+  return snap.docs
+    .map((d) => toInvite(d.id, d.data()))
+    .filter((i) => isInviteUsable(i))
+    .sort((a, b) => (a.expiresAt?.getTime() ?? 0) - (b.expiresAt?.getTime() ?? 0));
+}
+
+export async function cancelInvite(id: string): Promise<void> {
+  await deleteDoc(doc(getDb(), "invites", id));
+}
+
+export async function getInvite(id: string): Promise<Invite | null> {
+  if (!/^[A-Za-z0-9]{20,}$/.test(id)) return null;
+  const snap = await getDoc(doc(getDb(), "invites", id));
+  return snap.exists() ? toInvite(snap.id, snap.data()) : null;
+}
+
+export async function registerWithInvite(
+  inviteId: string,
+  v: { name: string; email: string; password: string },
+): Promise<void> {
+  checkPassword(v.password);
+  const invite = await getInvite(inviteId);
+  if (!isInviteUsable(invite)) {
+    throw new UserMessageError("Este link de cadastro não é válido. Peça um novo ao administrador.");
+  }
+  const auth = authClient();
+  const cred = await createUserWithEmailAndPassword(auth, v.email.trim(), v.password);
+  const uid = cred.user.uid;
+  const db = getDb();
+  const batch = writeBatch(db);
+  batch.set(
+    doc(db, "users", uid),
+    profileData(uid, { name: v.name, email: v.email, role: invite.role, department: invite.department, invite: inviteId }),
+  );
+  batch.update(doc(db, "invites", inviteId), { used: true, usedBy: uid, usedAt: serverTimestamp() });
+  try {
+    await batch.commit();
+  } catch (e) {
+    try {
+      await cred.user.delete();
+    } catch {
+      await signOut(auth);
+    }
+    throw e;
+  }
+  await sendVerificationSafe(cred.user);
+  // Refaz a sessão para o AuthProvider ler o perfil já gravado.
+  await signOut(auth);
+  await signInWithEmailAndPassword(auth, v.email.trim(), v.password);
+}
+
+// ---------- Ajuda com senha (RN15) ----------
+
+export async function requestPasswordHelp(email: string, message: string): Promise<void> {
+  await addDoc(collection(getDb(), "passwordHelp"), {
+    email: email.trim(),
+    message: message.trim(),
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function listPasswordHelp(): Promise<PasswordHelp[]> {
+  const snap = await getDocs(query(collection(getDb(), "passwordHelp"), orderBy("createdAt", "desc")));
+  return snap.docs.map((d) => ({
+    id: d.id,
+    email: d.data().email,
+    message: d.data().message ?? "",
+    createdAt: toDate(d.data().createdAt),
+  }));
+}
+
+export async function deletePasswordHelp(id: string): Promise<void> {
+  await deleteDoc(doc(getDb(), "passwordHelp", id));
 }

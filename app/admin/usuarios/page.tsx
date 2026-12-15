@@ -3,21 +3,50 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
-import { createUser, friendlyError, listUsers, sendPasswordReset, updateUser } from "@/lib/data";
+import {
+  cancelInvite,
+  createInvite,
+  deletePasswordHelp,
+  friendlyError,
+  listInvites,
+  listPasswordHelp,
+  listUsers,
+  sendPasswordReset,
+  updateUser,
+} from "@/lib/data";
 import { DEPARTMENTS } from "@/lib/departments";
-import type { Department, Profile } from "@/lib/types";
+import type { Department, Invite, PasswordHelp, Profile } from "@/lib/types";
 
 const input = "rounded-[10px] border border-line px-3";
+
+function inviteLink(id: string): string {
+  return `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/cadastro/?convite=${id}`;
+}
+
+function whatsappUrl(link: string): string {
+  return "https://wa.me/?text=" + encodeURIComponent("Olá! Use este link para criar seu acesso ao site da ADI Missão: " + link);
+}
+
+function fmt(d: Date | null): string {
+  if (!d) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 function Manager() {
   const { user } = useAuth();
   const [items, setItems] = useState<Profile[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [helps, setHelps] = useState<PasswordHelp[]>([]);
   const [editUid, setEditUid] = useState<string | undefined>();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [role, setRole] = useState<"admin" | "leader">("leader");
   const [department, setDepartment] = useState<Department | "">("");
+  const [invRole, setInvRole] = useState<"admin" | "leader">("leader");
+  const [invDept, setInvDept] = useState<Department | "">("");
+  const [invDays, setInvDays] = useState(3);
+  const [newLink, setNewLink] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +55,10 @@ function Manager() {
 
   const load = useCallback(async () => {
     try {
-      setItems(await listUsers());
+      const [u, i, h] = await Promise.all([listUsers(), listInvites(), listPasswordHelp()]);
+      setItems(u);
+      setInvites(i);
+      setHelps(h);
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -41,7 +73,6 @@ function Manager() {
     setEditUid(undefined);
     setName("");
     setEmail("");
-    setPassword("");
     setRole("leader");
     setDepartment("");
   }
@@ -50,7 +81,6 @@ function Manager() {
     setEditUid(p.uid);
     setName(p.name);
     setEmail(p.email);
-    setPassword("");
     setRole(p.role);
     setDepartment(p.department ?? "");
     setMsg("");
@@ -59,6 +89,7 @@ function Manager() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!editUid) return;
     setMsg("");
     setErr("");
     if (role === "leader" && !department) {
@@ -68,20 +99,62 @@ function Manager() {
     const dept = role === "leader" ? (department as Department) : null;
     setBusy(true);
     try {
-      if (editUid) {
-        const current = items.find((i) => i.uid === editUid);
-        await updateUser(editUid, { name, role, department: dept, active: current?.active ?? true });
-        setMsg("Usuário atualizado.");
-      } else {
-        await createUser({ name, email, password, role, department: dept });
-        setMsg("Usuário criado.");
-      }
+      const current = items.find((i) => i.uid === editUid);
+      await updateUser(editUid, { name, role, department: dept, active: current?.active ?? true });
+      setMsg("Usuário atualizado.");
       reset();
       await load();
     } catch (e2) {
       setErr(friendlyError(e2));
     }
     setBusy(false);
+  }
+
+  async function onInvite(e: FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setErr("");
+    setNewLink("");
+    if (invRole === "leader" && !invDept) {
+      setErr("Escolha o departamento do líder.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const id = await createInvite({
+        role: invRole,
+        department: invRole === "leader" ? (invDept as Department) : null,
+        days: invDays,
+      });
+      setNewLink(inviteLink(id));
+      setMsg("Link de cadastro criado.");
+      await load();
+    } catch (e2) {
+      setErr(friendlyError(e2));
+    }
+    setBusy(false);
+  }
+
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMsg("Link copiado!");
+    } catch {
+      setErr("Não foi possível copiar. Selecione o link e copie manualmente.");
+    }
+  }
+
+  async function onCancelInvite(id: string) {
+    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+    setMsg("");
+    setErr("");
+    try {
+      await cancelInvite(id);
+      setMsg("Convite cancelado.");
+      await load();
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
   }
 
   async function toggleActive(p: Profile) {
@@ -97,12 +170,24 @@ function Manager() {
     }
   }
 
-  async function resetPassword(p: Profile) {
+  async function resetPassword(address: string) {
     setMsg("");
     setErr("");
     try {
-      await sendPasswordReset(p.email);
-      setMsg("E-mail de nova senha enviado.");
+      await sendPasswordReset(address);
+      setMsg("Link de nova senha enviado.");
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  async function concludeHelp(id: string) {
+    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+    setMsg("");
+    setErr("");
+    try {
+      await deletePasswordHelp(id);
+      await load();
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -111,40 +196,22 @@ function Manager() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="text-3xl font-bold">Usuários</h1>
-      <form onSubmit={onSubmit} className="card mt-6 flex flex-col gap-4 p-5">
-        <h2 className="text-xl font-bold">{editUid ? "Editar usuário" : "Novo usuário"}</h2>
+      {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
+      {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
+
+      <form onSubmit={onInvite} className="card mt-6 flex flex-col gap-4 p-5">
+        <h2 className="text-xl font-bold">Gerar link de cadastro</h2>
         <div className="flex flex-col gap-1">
-          <label htmlFor="us-nome" className="font-semibold">Nome</label>
-          <input id="us-nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={input} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="us-email" className="font-semibold">E-mail</label>
-          <input id="us-email" type="email" required disabled={!!editUid} value={email} onChange={(e) => setEmail(e.target.value)} className={`${input} disabled:bg-gray-100`} />
-        </div>
-        {!editUid && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="us-senha" className="font-semibold">Senha inicial (mínimo 8 caracteres)</label>
-            <input id="us-senha" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
-          </div>
-        )}
-        <div className="flex flex-col gap-1">
-          <label htmlFor="us-perfil" className="font-semibold">Perfil</label>
-          <select
-            id="us-perfil"
-            value={role}
-            disabled={editingSelf}
-            onChange={(e) => setRole(e.target.value as "admin" | "leader")}
-            className={`${input} disabled:bg-gray-100`}
-          >
+          <label htmlFor="iv-perfil" className="font-semibold">Perfil</label>
+          <select id="iv-perfil" value={invRole} onChange={(e) => setInvRole(e.target.value as "admin" | "leader")} className={input}>
             <option value="leader">Líder</option>
             <option value="admin">Administrador</option>
           </select>
-          {editingSelf && <p className="text-sm">Você não pode tirar de si o papel de Administrador.</p>}
         </div>
-        {role === "leader" && (
+        {invRole === "leader" && (
           <div className="flex flex-col gap-1">
-            <label htmlFor="us-depto" className="font-semibold">Departamento</label>
-            <select id="us-depto" required value={department} onChange={(e) => setDepartment(e.target.value as Department | "")} className={input}>
+            <label htmlFor="iv-depto" className="font-semibold">Departamento</label>
+            <select id="iv-depto" required value={invDept} onChange={(e) => setInvDept(e.target.value as Department | "")} className={input}>
               <option value="">Selecione</option>
               {DEPARTMENTS.map((d) => (
                 <option key={d} value={d}>{d}</option>
@@ -152,18 +219,105 @@ function Manager() {
             </select>
           </div>
         )}
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
-            {busy ? "Salvando..." : editUid ? "Salvar alterações" : "Criar usuário"}
-          </button>
-          {editUid && (
-            <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
-          )}
+        <div className="flex flex-col gap-1">
+          <label htmlFor="iv-dias" className="font-semibold">Validade</label>
+          <select id="iv-dias" value={invDays} onChange={(e) => setInvDays(Number(e.target.value))} className={input}>
+            <option value={1}>1 dia</option>
+            <option value={3}>3 dias</option>
+            <option value={7}>7 dias</option>
+          </select>
         </div>
+        <div>
+          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Gerar link</button>
+        </div>
+        {newLink && (
+          <div className="flex flex-col gap-2">
+            <p className="break-all rounded-[10px] border border-line bg-white p-3">{newLink}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => copy(newLink)} className="btn-secondary">Copiar link</button>
+              <a href={whatsappUrl(newLink)} target="_blank" rel="noopener noreferrer" className="btn-secondary">Enviar pelo WhatsApp</a>
+            </div>
+          </div>
+        )}
       </form>
-      {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
-      {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
-      <ul className="mt-6 flex flex-col gap-3">
+
+      <h2 className="mt-8 text-xl font-bold">Convites pendentes</h2>
+      <ul className="mt-3 flex flex-col gap-3">
+        {invites.map((i) => (
+          <li key={i.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <p className="font-bold">
+                {i.role === "admin" ? "Administrador" : "Líder"}
+                {i.department ? ` · ${i.department}` : ""}
+              </p>
+              <p>Vale até {fmt(i.expiresAt)}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => copy(inviteLink(i.id))} className="btn-secondary">Copiar link</button>
+              <a href={whatsappUrl(inviteLink(i.id))} target="_blank" rel="noopener noreferrer" className="btn-secondary">Enviar pelo WhatsApp</a>
+              <button type="button" onClick={() => onCancelInvite(i.id)} className="btn-danger">Cancelar</button>
+            </div>
+          </li>
+        ))}
+        {invites.length === 0 && <li>Nenhum convite pendente.</li>}
+      </ul>
+
+      <h2 className="mt-8 text-xl font-bold">Pedidos de ajuda com senha</h2>
+      <ul className="mt-3 flex flex-col gap-3">
+        {helps.map((h) => (
+          <li key={h.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <p className="break-all font-bold">{h.email}</p>
+              {h.message && <p className="break-words">{h.message}</p>}
+              <p className="text-sm">{fmt(h.createdAt)}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => resetPassword(h.email)} className="btn-secondary">Enviar link de nova senha</button>
+              <button type="button" onClick={() => concludeHelp(h.id)} className="btn-danger">Concluir</button>
+            </div>
+          </li>
+        ))}
+        {helps.length === 0 && <li>Nenhum pedido de ajuda.</li>}
+      </ul>
+
+      <h2 className="mt-8 text-xl font-bold">Usuários cadastrados</h2>
+      {editUid && (
+        <form onSubmit={onSubmit} className="card mt-3 flex flex-col gap-4 p-5">
+          <h3 className="text-lg font-bold">Editar usuário</h3>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="us-nome" className="font-semibold">Nome</label>
+            <input id="us-nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={input} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="us-email" className="font-semibold">E-mail</label>
+            <input id="us-email" type="email" disabled value={email} readOnly className={`${input} disabled:bg-gray-100`} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="us-perfil" className="font-semibold">Perfil</label>
+            <select id="us-perfil" value={role} disabled={editingSelf} onChange={(e) => setRole(e.target.value as "admin" | "leader")} className={`${input} disabled:bg-gray-100`}>
+              <option value="leader">Líder</option>
+              <option value="admin">Administrador</option>
+            </select>
+            {editingSelf && <p className="text-sm">Você não pode tirar de si o papel de Administrador.</p>}
+          </div>
+          {role === "leader" && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="us-depto" className="font-semibold">Departamento</label>
+              <select id="us-depto" required value={department} onChange={(e) => setDepartment(e.target.value as Department | "")} className={input}>
+                <option value="">Selecione</option>
+                {DEPARTMENTS.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">{busy ? "Salvando..." : "Salvar alterações"}</button>
+            <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
+          </div>
+        </form>
+      )}
+      <ul className="mt-3 flex flex-col gap-3">
         {items.map((p) => (
           <li key={p.uid} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
@@ -176,7 +330,7 @@ function Manager() {
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
-              <button type="button" onClick={() => resetPassword(p)} className="btn-secondary">Enviar e-mail de nova senha</button>
+              <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
               {p.uid !== user?.uid &&
                 (p.active ? (
                   <button type="button" onClick={() => toggleActive(p)} className="btn-danger">Remover acesso</button>

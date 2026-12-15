@@ -161,7 +161,11 @@ Botão clicável com `border`, `rounded`, `p-1.5`, fundo pastel por departamento
 - Provedor: **E-mail/senha**. A sessão é mantida pelo próprio Firebase no navegador.
 - `/login`: título "Login", campos "E-mail" e "Senha", botão "Entrar" ("Entrando..."). Sucesso: vai para `/admin`.
 - Erros: `auth/invalid-credential` (e semelhantes) → "E-mail ou senha inválidos."; `auth/too-many-requests` → "Muitas tentativas. Aguarde alguns minutos."; outros → "Erro inesperado. Tente novamente."
-- Link **"Esqueci minha senha"**: envia o e-mail de redefinição do Firebase (`sendPasswordResetEmail`) e mostra "Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha."
+- Link **"Esqueci minha senha"** abre duas opções (RN15):
+  1. **"Receber link por e-mail"**: campo E-mail; envia o e-mail de redefinição do Firebase (`sendPasswordResetEmail`) e mostra "Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha."
+  2. **"Pedir ajuda ao administrador"**: campos E-mail e Mensagem (opcional, até 300); grava em `passwordHelp` e mostra "Pedido enviado. O administrador vai entrar em contato."
+- **Verificação de e-mail** (RN14): toda conta nova recebe o e-mail de verificação do Firebase (`sendEmailVerification`, com `auth.languageCode = "pt-BR"`). Enquanto `user.emailVerified` for falso, o painel mostra "Confirme seu e-mail" com os botões "Reenviar e-mail" e "Já confirmei" (que faz `user.reload()` e `getIdToken(true)`). As regras do Firestore exigem `request.auth.token.email_verified == true` para qualquer permissão de Líder/Admin.
+- **Cadastro por convite** (`/cadastro/?convite=ID`, RN13): mostra "Cadastro de {Líder do departamento X | Administrador}" e os campos Nome, E-mail, Senha e Confirmar senha. Ao enviar: cria a conta, grava `users/{uid}` e marca o convite como usado no mesmo lote, envia o e-mail de verificação e mostra "Conta criada! Enviamos um link para {e-mail}. Clique nele para ativar seu acesso." Convite inválido, usado ou vencido: "Este link de cadastro não é válido. Peça um novo ao administrador."
 - O perfil (papel e departamento) fica em `users/{uid}` no Firestore. Conta sem esse documento, ou com `active: false`, não tem acesso ao painel: "Sua conta não tem acesso ao painel."
 - "Sair": `signOut` e volta para `/`.
 - Não há cadastro público (RN02). **Primeiro acesso** (`/primeiro-acesso`, fora do menu): enquanto `config/bootstrap` não existir, permite criar o primeiro Administrador (nome, e-mail, senha). Depois disso mostra "O site já foi configurado. Use a página de Login."
@@ -179,11 +183,11 @@ Páginas protegidas no navegador pelo `AdminGuard` (sem login → `/login`; Líd
 | Eventos | Líder e Administrador | Feitos no próprio `/calendario` (§2.1). O card do painel leva para lá |
 | `/admin/congregacoes` | Administrador | Formulário (nome, endereço, pastor local) e lista com Editar/Excluir |
 | `/admin/pedidos` | Administrador | Pedidos de oração, mais recentes primeiro, com data (dd/mm/aaaa HH:mm) e texto; botão Excluir |
-| `/admin/usuarios` | Administrador | Formulário (nome, e-mail, senha inicial, perfil, departamento) e lista com Editar, "Remover acesso"/"Reativar" e "Enviar e-mail de nova senha" |
+| `/admin/usuarios` | Administrador | (1) **Gerar link de cadastro**: perfil, departamento (se Líder) e validade (1, 3 ou 7 dias); mostra o link com "Copiar link" e "Enviar pelo WhatsApp" (`https://wa.me/?text=`); lista de convites pendentes com "Cancelar". (2) **Pedidos de ajuda com senha**: e-mail, mensagem e data, com "Enviar link de nova senha" e "Concluir" (exclui o pedido). (3) **Usuários**: lista com Editar (nome, perfil, departamento), "Remover acesso"/"Reativar" e "Enviar link de nova senha" |
 
-- Criar usuário: o navegador do Administrador cria a conta numa **segunda instância** do Firebase (`initializeApp(config, "secundario")` com `inMemoryPersistence`), pega o `uid`, sai dessa instância e grava `users/{uid}`. Assim o Administrador continua logado.
+- Novos usuários entram **só por convite** (§5): cada pessoa cria a própria senha. O Administrador não cria contas com senha.
 - Não é possível apagar a conta de login de outra pessoa sem servidor: "Remover acesso" grava `active: false` (a pessoa perde todas as permissões).
-- Senha de outra pessoa não é trocada pelo Administrador: use "Enviar e-mail de nova senha".
+- Senha de outra pessoa não é trocada pelo Administrador (exigiria servidor, plano pago): ele usa "Enviar link de nova senha". Se a pessoa perdeu o acesso ao e-mail, o Administrador remove o acesso da conta antiga e envia um novo link de cadastro para outro e-mail.
 - Toda exclusão/remoção pede confirmação (RN12). Mensagens de sucesso em verde e de erro em vermelho.
 
 ---
@@ -193,7 +197,7 @@ Páginas protegidas no navegador pelo `AdminGuard` (sem login → `/login`; Líd
 | ID | Regra |
 |---|---|
 | RN01 | O visitante (sem login) só visualiza calendário, congregações e ofertas, e pode enviar pedido de oração. |
-| RN02 | Há dois perfis com login: Administrador e Líder. Não há cadastro público: só o Administrador cria contas (exceto o primeiro, em `/primeiro-acesso`). |
+| RN02 | Há dois perfis com login: Administrador e Líder. Não há cadastro aberto: só entra quem recebe um link de convite do Administrador (exceto o primeiro, em `/primeiro-acesso`). |
 | RN03 | Todo Líder pertence a exatamente um departamento: UFADI, UVADI, UMADI, UCADI, CAMPO ou LOCAL. O Administrador não tem departamento (`null`). |
 | RN04 | O Líder cria, edita e exclui apenas eventos do seu departamento. As regras do Firestore recusam qualquer outra tentativa, mesmo fora do site. |
 | RN05 | O Administrador gerencia eventos de todos os departamentos, congregações e usuários, e é o único que lê e exclui pedidos de oração. |
@@ -204,6 +208,9 @@ Páginas protegidas no navegador pelo `AdminGuard` (sem login → `/login`; Líd
 | RN10 | A senha tem no mínimo 8 caracteres (o Firebase guarda só o hash). |
 | RN11 | O Administrador não remove o próprio acesso nem tira de si o papel de Administrador. |
 | RN12 | Toda exclusão pede confirmação na tela ("Tem certeza que deseja excluir?"). |
+| RN13 | Convite: criado só pelo Administrador; id aleatório (20+ caracteres) que é o próprio segredo do link; define perfil e departamento; vale de 1 a 7 dias; usa-se uma única vez; pode ser cancelado. Quem se cadastra recebe exatamente o perfil e o departamento do convite. |
+| RN14 | Só contas com e-mail verificado têm permissões de Líder ou Administrador. |
+| RN15 | Recuperação de senha por dois caminhos: link por e-mail (automático) ou pedido ao Administrador (que envia o link ou, sem acesso ao e-mail, gera novo convite). |
 
 ---
 
@@ -243,6 +250,14 @@ interface Profile {
 }
 
 // config/bootstrap  → existe depois que o primeiro Administrador é criado
+
+// invites/{id}   (id aleatório = segredo do link)
+interface Invite { id: string; role: "admin" | "leader"; department: Department | null; expiresAt: Timestamp; createdBy: string; createdAt: Timestamp; used: boolean; usedBy: string | null; usedAt: Timestamp | null }
+
+// passwordHelp/{id}
+interface PasswordHelp { id: string; email: string; message: string; createdAt: Timestamp }
+
+// users/{uid} ganha o campo opcional invite: string (id do convite usado)
 ```
 
 - Todo acesso ao Firestore passa por `lib/data.ts` (funções `listEventsByYear`, `saveEvent`, `deleteEvent`, `listCongregations`, `saveCongregation`, `deleteCongregation`, `sendPrayer`, `listPrayers`, `deletePrayer`, `listUsers`, `createUser`, `updateUser`).
@@ -260,6 +275,11 @@ interface Profile {
 | `prayers` | Admin | todos (só `message` 5–2000 e `createdAt == request.time`) | ninguém | Admin |
 | `users` | o próprio usuário ou Admin | Admin, ou o primeiro Administrador enquanto `config/bootstrap` não existe | Admin (sem rebaixar/desativar a si mesmo, RN11) | ninguém |
 | `config/bootstrap` | todos | o primeiro Administrador, uma única vez | ninguém | ninguém |
+| `invites` | `get` (um por id): todos; `list`: Admin | Admin | quem se cadastra: só `used/usedBy/usedAt`, uma vez, antes de vencer, no mesmo lote do `users/{uid}` com `invite` = id | Admin |
+| `passwordHelp` | Admin | todos (só `email` até 160, `message` até 300, `createdAt == request.time`) | ninguém | Admin |
+
+- `users` create pelo convite: `request.auth.uid == uid`, perfil e departamento iguais aos do convite, convite não usado e não vencido, e `getAfter(invites/id).data.usedBy == uid`.
+- "Líder"/"Admin" também exige `request.auth.token.email_verified == true` (RN14).
 
 - "Líder"/"Admin" = documento `users/{request.auth.uid}` existe, tem `active == true` e o `role` certo.
 - Toda gravação valida campos permitidos (`keys().hasOnly`), tipos, tamanhos e formatos (RN07 a RN09), e `updatedBy == request.auth.uid`, `updatedAt == request.time`.
@@ -339,7 +359,7 @@ next.config.ts  postcss.config.mjs  .env.example
 - Sem rotas dinâmicas (`[id]`): edição em modal ou na mesma página.
 - **Workflow** `.github/workflows/deploy.yml`: em push na `main`, `npm ci`, `npm run build` com as variáveis `FIREBASE_*` e `NEXT_PUBLIC_BASE_PATH=/${{ github.event.repository.name }}`, publica `out/` com `actions/upload-pages-artifact` e `actions/deploy-pages`.
 - Repositório **público** (exigência do GitHub Pages no plano gratuito).
-- **Firebase** no plano gratuito **Spark**: Firestore em `southamerica-east1` (São Paulo). Cotas gratuitas: 50 mil leituras e 20 mil gravações por dia; por isso o calendário busca só o ano escolhido.
+- **Firebase** no plano gratuito **Spark**: Firestore na região `nam5` (EUA), escolhida automaticamente na criação; projeto `adi-missao-site`. Cotas gratuitas: 50 mil leituras e 20 mil gravações por dia; por isso o calendário busca só o ano escolhido.
 - Regras do Firestore publicadas com `firebase deploy --only firestore`.
 
 ---
@@ -378,12 +398,16 @@ Criar `.env.example` só com os nomes.
 | CA17 | "Sair" encerra a sessão: voltar a /admin pede login de novo. |
 | CA18 | Nenhuma senha aparece no código, no git ou no Firestore. |
 | CA19 | Com `prefers-reduced-motion`, a página inicial aparece sem animações. |
+| CA20 | O Administrador gera um link de cadastro de Líder da UMADI; a pessoa abre o link, cria a conta com a própria senha, recebe o e-mail de verificação e, depois de confirmar, gerencia só eventos da UMADI. O mesmo link não funciona de novo. |
+| CA21 | Antes de confirmar o e-mail, o painel mostra "Confirme seu e-mail" e o Firestore recusa gravações dessa conta. |
+| CA22 | "Esqueci minha senha" oferece "Receber link por e-mail" e "Pedir ajuda ao administrador"; o pedido aparece em /admin/usuarios. |
 
 ---
 
 ## 17. Fora do escopo
 
-- Cadastro público de usuários.
+- Cadastro aberto de usuários (só por convite).
+- Código numérico de verificação por e-mail e senha definida pelo Administrador: exigem servidor (Cloud Functions, plano pago Blaze). No plano gratuito, a verificação e a troca de senha são por **link** enviado pelo Firebase.
 - Pagamento on-line, notícias ou blog, transmissão ao vivo.
 - Envio de fotos pelo painel (exigiria o Firebase Storage, que pede plano pago): as fotos entram pela pasta `public/fotos/` no repositório.
 - Notificações (e-mail, WhatsApp) e outros idiomas.

@@ -4,7 +4,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
-    function hasProfile() { return signedIn() && exists(profilePath()) && get(profilePath()).data.active == true; }
+    function hasProfile() { return signedIn() && request.auth.token.email_verified == true && exists(profilePath()) && get(profilePath()).data.active == true; }
     function isAdmin() { return hasProfile() && get(profilePath()).data.role == 'admin'; }
     function isLeaderOf(dept) {
       return hasProfile() && get(profilePath()).data.role == 'leader'
@@ -39,15 +39,28 @@ service cloud.firestore {
 
     // Perfil novo: admin sem departamento, ou líder com departamento.
     function validNewProfile(d, uid) {
-      return d.keys().hasOnly(['uid', 'name', 'email', 'role', 'department', 'active', 'createdAt'])
+      return d.keys().hasOnly(['uid', 'name', 'email', 'role', 'department', 'active', 'createdAt', 'invite'])
         && d.keys().hasAll(['uid', 'name', 'email', 'role', 'department', 'active', 'createdAt'])
         && d.uid == uid
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
         && d.email is string && d.email.size() >= 3 && d.email.size() <= 160
+        && (!('invite' in d) || d.invite is string)
         && d.active == true
         && d.createdAt == request.time
         && ((d.role == 'admin' && d.department == null)
             || (d.role == 'leader' && d.department is string && isDept(d.department)));
+    }
+
+    // Convite (RN13): existe, não usado, não vencido, mesmo perfil e departamento, e marcado como usado no mesmo lote.
+    function validInviteUse(inviteId, d, uid) {
+      let path = /databases/$(database)/documents/invites/$(inviteId);
+      return exists(path)
+        && get(path).data.used == false
+        && get(path).data.expiresAt > request.time
+        && get(path).data.role == d.role
+        && get(path).data.department == d.department
+        && getAfter(path).data.used == true
+        && getAfter(path).data.usedBy == uid;
     }
 
     match /events/{id} {
@@ -85,7 +98,11 @@ service cloud.firestore {
                 && !exists(/databases/$(database)/documents/config/bootstrap)
                 && existsAfter(/databases/$(database)/documents/config/bootstrap)
                 && getAfter(/databases/$(database)/documents/config/bootstrap).data.createdBy == uid
-                && request.resource.data.role == 'admin'));
+                && request.resource.data.role == 'admin'
+                && !('invite' in request.resource.data))
+            || (request.auth.uid == uid
+                && request.resource.data.get('invite', null) is string
+                && validInviteUse(request.resource.data.invite, request.resource.data, uid)));
 
       // Admin altera só nome, perfil, departamento e ativo; não rebaixa nem desativa a si mesmo (RN11).
       allow update: if isAdmin()
@@ -99,6 +116,47 @@ service cloud.firestore {
             || (request.resource.data.role == 'admin' && request.resource.data.active == true));
 
       allow delete: if false;
+    }
+
+    match /invites/{id} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
+        && request.resource.data.keys().hasAll(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
+        && ((request.resource.data.role == 'admin' && request.resource.data.department == null)
+            || (request.resource.data.role == 'leader' && request.resource.data.department is string
+                && isDept(request.resource.data.department)))
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.used == false
+        && request.resource.data.usedBy == null
+        && request.resource.data.usedAt == null;
+      // Quem se cadastra marca o convite como usado, uma vez, antes de vencer, no mesmo lote do users/{uid}.
+      allow update: if signedIn()
+        && resource.data.used == false
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedAt'])
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invite == id;
+      allow delete: if isAdmin();
+    }
+
+    match /passwordHelp/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['email', 'message', 'createdAt'])
+        && request.resource.data.keys().hasAll(['email', 'message', 'createdAt'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3 && request.resource.data.email.size() <= 160
+        && request.resource.data.message is string && request.resource.data.message.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
     }
 
     match /config/bootstrap {

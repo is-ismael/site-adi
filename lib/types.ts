@@ -39,4 +39,24 @@ export interface Profile {
   department: Department | null;
   active: boolean;
   createdAt: Date | null;
+  invite?: string;
+}
+
+export interface Invite {
+  id: string;
+  role: "admin" | "leader";
+  department: Department | null;
+  expiresAt: Date | null;
+  createdBy: string;
+  createdAt: Date | null;
+  used: boolean;
+  usedBy: string | null;
+  usedAt: Date | null;
+}
+
+export interface PasswordHelp {
+  id: string;
+  email: string;
+  message: string;
+  createdAt: Date | null;
 }

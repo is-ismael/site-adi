@@ -24,5 +24,7 @@ export function getDb(): Firestore {
 }
 
 export function getAuthClient(): Auth {
-  return getAuth(getFirebaseApp());
+  const auth = getAuth(getFirebaseApp());
+  auth.languageCode = "pt-BR";
+  return auth;
 }
