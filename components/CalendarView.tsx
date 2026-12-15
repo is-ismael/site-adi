@@ -8,7 +8,7 @@ import EventForm from "./EventForm";
 import MonthEventList from "./MonthEventList";
 import { friendlyError, listEventsByYear } from "@/lib/data";
 import { MONTHS, WEEKDAYS, currentMonthIndex, maxMonthIndex, monthCells, todayISO } from "@/lib/dates";
-import { DEPT_COLORS, FILTER_DEPARTMENTS } from "@/lib/departments";
+import { DEPT_COLORS, FILTER_DEPARTMENTS, deptLabel } from "@/lib/departments";
 import type { Department, EventItem } from "@/lib/types";
 
 type Filter = "Todos" | Department;
@@ -220,7 +220,7 @@ export default function CalendarView() {
                   className={pillBase}
                 >
                   <span aria-hidden="true" style={{ backgroundColor: c.strong }} className="h-2.5 w-2.5 rounded-full" />
-                  {d}
+                  {deptLabel(d)}
                 </button>
               );
             })}

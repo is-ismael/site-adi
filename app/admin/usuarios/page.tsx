@@ -14,7 +14,7 @@ import {
   sendPasswordReset,
   updateUser,
 } from "@/lib/data";
-import { DEPARTMENTS } from "@/lib/departments";
+import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import type { Department, Invite, PasswordHelp, Profile } from "@/lib/types";
 
 const input = "rounded-[10px] border border-line px-3";
@@ -214,7 +214,7 @@ function Manager() {
             <select id="iv-depto" required value={invDept} onChange={(e) => setInvDept(e.target.value as Department | "")} className={input}>
               <option value="">Selecione</option>
               {DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>{d}</option>
+                <option key={d} value={d}>{deptLabel(d)}</option>
               ))}
             </select>
           </div>
@@ -248,7 +248,7 @@ function Manager() {
             <div className="min-w-0">
               <p className="font-bold">
                 {i.role === "admin" ? "Administrador" : "Líder"}
-                {i.department ? ` · ${i.department}` : ""}
+                {i.department ? ` · ${deptLabel(i.department)}` : ""}
               </p>
               <p>Vale até {fmt(i.expiresAt)}</p>
             </div>
@@ -306,7 +306,7 @@ function Manager() {
               <select id="us-depto" required value={department} onChange={(e) => setDepartment(e.target.value as Department | "")} className={input}>
                 <option value="">Selecione</option>
                 {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>{d}</option>
+                  <option key={d} value={d}>{deptLabel(d)}</option>
                 ))}
               </select>
             </div>
@@ -325,7 +325,7 @@ function Manager() {
               <p className="break-all">{p.email}</p>
               <p>
                 {p.role === "admin" ? "Administrador" : "Líder"}
-                {p.department ? ` · ${p.department}` : ""}
+                {p.department ? ` · ${deptLabel(p.department)}` : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

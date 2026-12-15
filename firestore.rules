@@ -12,7 +12,7 @@ service cloud.firestore {
     }
     function canManage(dept) { return isAdmin() || isLeaderOf(dept); }
 
-    function isDept(d) { return d in ['UFADI', 'UVADI', 'UMADI', 'UCADI', 'CAMPO', 'LOCAL']; }
+    function isDept(d) { return d in ['UFADI', 'UVADI', 'UMADI', 'UCADI', 'GERAL', 'LOCAL']; }
 
     function validEvent(d) {
       return d.keys().hasOnly(['title', 'department', 'date', 'time', 'location', 'description', 'updatedBy', 'updatedAt'])

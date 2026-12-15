@@ -7,6 +7,7 @@ import AdminGuard from "@/components/AdminGuard";
 import { signOutUser, useAuth } from "@/components/AuthProvider";
 import { friendlyError, sendPasswordReset } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
+import { deptLabel } from "@/lib/departments";
 
 function Panel() {
   const { profile } = useAuth();
@@ -47,7 +48,7 @@ function Panel() {
       <h1 className="text-3xl font-bold">Olá, {profile.name}</h1>
       <p className="mt-2">
         Perfil: {admin ? "Administrador" : "Líder"}
-        {profile.department ? ` · Departamento: ${profile.department}` : ""}
+        {profile.department ? ` · Departamento: ${deptLabel(profile.department)}` : ""}
       </p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {cards.map((c) => (

@@ -6,6 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { canManageDepartment } from "@/lib/permissions";
 import { deleteEvent, friendlyError } from "@/lib/data";
 import { formatDateBR } from "@/lib/dates";
+import { deptLabel } from "@/lib/departments";
 import type { EventItem } from "@/lib/types";
 
 interface Props {
@@ -82,7 +83,7 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
         <div className="flex flex-col gap-3">
           <h3 className="break-words text-xl font-bold text-slate-900">{event.title}</h3>
           <dl className="flex flex-col gap-3">
-          <Field label="Departamento">{event.department}</Field>
+          <Field label="Departamento">{deptLabel(event.department)}</Field>
           <Field label="Local">{event.location}</Field>
           <Field label="Data">{formatDateBR(event.date)}</Field>
           <Field label="Horário">{event.time || "A confirmar"}</Field>

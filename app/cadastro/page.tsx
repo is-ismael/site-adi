@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { friendlyError, getInvite, isInviteUsable, registerWithInvite } from "@/lib/data";
 import type { Invite } from "@/lib/types";
+import { deptLabel } from "@/lib/departments";
 import PasswordInput from "@/components/PasswordInput";
 
 const input = "rounded-[10px] border border-line px-3";
@@ -54,7 +55,7 @@ function CadastroForm() {
     setBusy(false);
   }
 
-  const title = invite?.role === "admin" ? "Administrador" : `Líder do departamento ${invite?.department ?? ""}`;
+  const title = invite?.role === "admin" ? "Administrador" : `Líder do departamento ${invite?.department ? deptLabel(invite.department) : ""}`;
 
   return (
     <div className="card mx-auto flex max-w-md flex-col gap-4 p-6">

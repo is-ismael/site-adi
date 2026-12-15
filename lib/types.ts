@@ -1,4 +1,4 @@
-export type Department = "UFADI" | "UVADI" | "UMADI" | "UCADI" | "CAMPO" | "LOCAL";
+export type Department = "UFADI" | "UVADI" | "UMADI" | "UCADI" | "GERAL" | "LOCAL";
 
 export interface EventItem {
   id: string;

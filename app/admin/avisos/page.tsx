@@ -13,7 +13,7 @@ import {
   publishNotice,
   saveNotice,
 } from "@/lib/data";
-import { DEPARTMENTS } from "@/lib/departments";
+import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { addDaysISO, formatDateBR, todayISO } from "@/lib/dates";
 import { isAdmin } from "@/lib/permissions";
 import type { Department, Notice } from "@/lib/types";
@@ -239,7 +239,7 @@ function Manager() {
           >
             {admin && <option value="">Geral</option>}
             {DEPARTMENTS.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{deptLabel(d)}</option>
             ))}
           </select>
         </div>
@@ -322,7 +322,7 @@ function Manager() {
                   {n.pinned ? "(Fixado) " : ""}{n.title}
                 </p>
                 <p className="text-sm">
-                  {n.department ?? "Geral"} · No ar de {n.startDate ? formatDateBR(n.startDate) : "—"} até {formatDateBR(n.endDate)}
+                  {n.department ? deptLabel(n.department) : "Geral"} · No ar de {n.startDate ? formatDateBR(n.startDate) : "—"} até {formatDateBR(n.endDate)}
                 </p>
                 <p className="text-sm">Criado em {formatCreated(n.createdAt)} por {n.createdByName || "—"}</p>
                 {n.updatedByName && <p className="text-sm">Alterado por {n.updatedByName}</p>}

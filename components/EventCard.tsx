@@ -15,7 +15,7 @@ export default function EventCard({ event, onOpen }: { event: EventItem; onOpen:
     >
       <span
         lang="pt-BR"
-        className="line-clamp-3 block hyphens-auto [overflow-wrap:anywhere] text-[10px] font-bold leading-[1.15] text-slate-900 lg:text-xs lg:leading-tight lg:tracking-tight"
+        className="line-clamp-3 hyphens-auto [overflow-wrap:anywhere] text-[10px] font-bold leading-[1.15] text-slate-900 lg:text-xs lg:leading-tight lg:tracking-tight"
       >
         {event.title}
       </span>

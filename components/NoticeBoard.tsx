@@ -7,7 +7,7 @@ import EventDetails from "@/components/EventDetails";
 import { asset } from "@/lib/asset";
 import { listActiveNotices, listUpcomingEvents } from "@/lib/data";
 import { shortDateBR } from "@/lib/dates";
-import { DEPT_COLORS } from "@/lib/departments";
+import { DEPT_COLORS, deptLabel } from "@/lib/departments";
 import type { Photo } from "@/lib/photos";
 import type { Department, EventItem, Notice } from "@/lib/types";
 
@@ -40,7 +40,7 @@ function Selo({ dep }: { dep: Department | null }) {
   const c = DEPT_COLORS[dep];
   return (
     <span className={base} style={{ backgroundColor: c.bg, borderColor: c.border }}>
-      {dep}
+      {deptLabel(dep)}
     </span>
   );
 }

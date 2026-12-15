@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import Modal from "./Modal";
 import { useAuth } from "./AuthProvider";
-import { DEPARTMENTS } from "@/lib/departments";
+import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { friendlyError, listCongregations, saveEvent } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import type { Department, EventInput, EventItem } from "@/lib/types";
@@ -130,7 +130,7 @@ function FormBody({ event, onClose, onSaved }: Props) {
             onChange={(e) => setDepartment(e.target.value as Department)}
           >
             {DEPARTMENTS.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{deptLabel(d)}</option>
             ))}
           </select>
         </div>
