@@ -17,7 +17,7 @@ export default function MonthEventList({
   if (events.length === 0) return null;
 
   return (
-    <details className="group mx-3 mt-4 border-t border-slate-200 pt-3 lg:mx-0 lg:hidden">
+    <details className="group mx-3 mt-3 lg:mx-0 lg:hidden">
       <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-2 rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-base font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] [&::-webkit-details-marker]:hidden">
         <span>
           Eventos de {monthName} ({events.length})

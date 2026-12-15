@@ -286,7 +286,7 @@ export default function CalendarView() {
                 key={idx}
                 id={`mes-${idx}`}
                 style={{ scrollMarginTop: stickyTop }}
-                className="mt-6 min-w-0"
+                className="mt-6 min-w-0 border-slate-200 max-lg:border-b max-lg:pb-4"
               >
                 <h2
                   style={{ top: stickyTop }}
