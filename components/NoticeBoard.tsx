@@ -238,7 +238,7 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
             {(item.kind === "event" || item.data.showPublished) && (
               <p className="text-sm font-bold text-brand" aria-live={pausado ? "polite" : "off"}>
                 {item.kind === "event"
-                  ? `${shortDateBR(item.data.date)} · ${item.data.time} · ${item.data.location}`
+                  ? [shortDateBR(item.data.date), item.data.time, item.data.location].filter(Boolean).join(" · ")
                   : `Publicado ${tempoRelativo(item.data.updatedAt)}`}
               </p>
             )}

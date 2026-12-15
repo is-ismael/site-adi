@@ -60,7 +60,7 @@ function FormBody({ event, onClose, onSaved }: Props) {
     if (!t || t.length > 80) msg = "Informe o título (até 80 caracteres).";
     else if (!DEPARTMENTS.includes(department)) msg = "Escolha o departamento.";
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) msg = "Informe a data.";
-    else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) msg = "Informe o horário (HH:mm).";
+    else if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) msg = "Informe o horário (HH:mm) ou deixe em branco.";
     else if (!l || l.length > 120) msg = "Informe o local (até 120 caracteres).";
     else if (d.length > 500) msg = "A descrição pode ter até 500 caracteres.";
     if (msg) {
@@ -115,7 +115,7 @@ function FormBody({ event, onClose, onSaved }: Props) {
             <input id={`${uid}-dt`} type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
-            <label htmlFor={`${uid}-h`} className={label}>Horário</label>
+            <label htmlFor={`${uid}-h`} className={label}>Horário (opcional)</label>
             <input id={`${uid}-h`} type="time" className={field} value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
         </div>

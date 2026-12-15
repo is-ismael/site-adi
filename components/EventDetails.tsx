@@ -85,7 +85,7 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
           <Field label="Departamento">{event.department}</Field>
           <Field label="Local">{event.location}</Field>
           <Field label="Data">{formatDateBR(event.date)}</Field>
-          <Field label="Horário">{event.time}</Field>
+          <Field label="Horário">{event.time || "A confirmar"}</Field>
           <Field label="Descrição">
             <span className="whitespace-pre-wrap">{event.description || "Sem descrição."}</span>
           </Field>

@@ -5,7 +5,7 @@ export interface EventItem {
   title: string;
   department: Department;
   date: string; // "AAAA-MM-DD"
-  time: string; // "HH:mm"
+  time: string; // "HH:mm" ou "" (a confirmar)
   location: string;
   description: string;
   updatedBy: string;

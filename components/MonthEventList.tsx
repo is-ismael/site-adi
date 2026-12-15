@@ -30,7 +30,7 @@ export default function MonthEventList({
                 className="flex min-h-11 w-full min-w-0 flex-col items-start gap-1 rounded-[10px] border border-slate-200 bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
               >
                 <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
-                  {shortDateBR(ev.date)} · {ev.time}
+                  {shortDateBR(ev.date)}{ev.time && ` · ${ev.time}`}
                   <span
                     style={{ backgroundColor: c.bg, borderColor: c.border }}
                     className="rounded border px-1.5 text-xs font-bold uppercase text-slate-900"
