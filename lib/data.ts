@@ -1,4 +1,7 @@
 import {
+  applyActionCode,
+  confirmPasswordReset,
+  verifyPasswordResetCode,
   createUserWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -72,6 +75,9 @@ export function friendlyError(e: unknown): string {
       return "Este e-mail já está cadastrado.";
     case "auth/weak-password":
       return "A senha deve ter pelo menos 8 caracteres.";
+    case "auth/invalid-action-code":
+    case "auth/expired-action-code":
+      return "Este link não é mais válido. Peça um novo.";
     case "permission-denied":
     case "firestore/permission-denied":
       return "Você não tem permissão para esta ação.";
@@ -297,6 +303,29 @@ export async function refreshVerification(): Promise<boolean> {
   await user.reload();
   await user.getIdToken(true);
   return user.emailVerified;
+}
+
+// ---------- Ações de e-mail (/acao/) ----------
+
+/** Confirma o e-mail; se houver sessão, atualiza usuário e token. */
+export async function applyEmailVerification(oobCode: string): Promise<void> {
+  const auth = authClient();
+  await applyActionCode(auth, oobCode);
+  const user = auth.currentUser;
+  if (user) {
+    await user.reload();
+    await user.getIdToken(true);
+  }
+}
+
+/** Valida o código de redefinição e devolve o e-mail da conta. */
+export async function checkResetCode(oobCode: string): Promise<string> {
+  return verifyPasswordResetCode(authClient(), oobCode);
+}
+
+export async function confirmNewPassword(oobCode: string, password: string): Promise<void> {
+  checkPassword(password);
+  await confirmPasswordReset(authClient(), oobCode, password);
 }
 
 // ---------- Convites (RN13) ----------
