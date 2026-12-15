@@ -41,6 +41,22 @@ export function formatDateBR(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/** Índice absoluto do mês: ano * 12 + mês (0 = janeiro). */
+export function monthIndex(year: number, month: number): number {
+  return year * 12 + month;
+}
+
+/** Mês atual (data local) como índice absoluto. */
+export function currentMonthIndex(): number {
+  const d = new Date();
+  return monthIndex(d.getFullYear(), d.getMonth());
+}
+
+/** Último mês exibido: mês de (hoje + 1 ano), pela data local. */
+export function maxMonthIndex(): number {
+  return currentMonthIndex() + 12;
+}
+
 /** Células da grade do mês: null = vazia. Tamanho múltiplo de 7. */
 export function monthCells(year: number, monthIndex: number): (number | null)[] {
   const first = new Date(year, monthIndex, 1).getDay();

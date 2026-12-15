@@ -16,6 +16,15 @@ interface Props {
   onSaved: (oldYear: number | null, newYear: number) => void;
 }
 
+const OTHER = "__outro__";
+
+/** "Templo Sede" primeiro; o restante em ordem alfabética (pt-BR). */
+function byTempleFirst(a: string, b: string): number {
+  if (a === "Templo Sede") return b === "Templo Sede" ? 0 : -1;
+  if (b === "Templo Sede") return 1;
+  return a.localeCompare(b, "pt-BR");
+}
+
 const field =
   "min-h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 disabled:bg-slate-100";
 
@@ -34,34 +43,50 @@ function FormBody({ event, onClose, onSaved }: Props) {
   );
   const [date, setDate] = useState(event?.date ?? todayISO());
   const [time, setTime] = useState(event?.time ?? "");
-  const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [congregations, setCongregations] = useState<string[]>([]);
+  // Local: nome de congregação ou OTHER; null = carregando.
+  const initialLoc = event?.location ?? "";
+  const [place, setPlace] = useState<string>(initialLoc ? OTHER : "");
+  const [otherText, setOtherText] = useState(initialLoc);
+  const [congs, setCongs] = useState<string[] | null>(null);
+  const loading = congs === null;
+  const pickerOk = !loading && congs.length > 0;
+  // Campo de texto aparece em "Outro" ou quando não há lista de congregações.
+  const usingOther = place === OTHER || (!loading && !pickerOk);
 
   useEffect(() => {
     let alive = true;
     listCongregations()
-      .then((l) => alive && setCongregations(l.map((c) => c.name)))
-      .catch(() => {});
+      .then((l) => {
+        if (!alive) return;
+        const names = [...new Set(l.map((c) => c.name))].sort(byTempleFirst);
+        setCongs(names);
+        // Edição: se o local salvo é o nome de uma congregação, pré-seleciona.
+        if (initialLoc && names.includes(initialLoc)) setPlace(initialLoc);
+      })
+      .catch(() => {
+        if (alive) setCongs([]);
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initialLoc]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!user) return;
     const t = title.trim();
-    const l = location.trim();
+    const l = (usingOther ? otherText : place).trim();
     const d = description.trim();
     let msg = "";
     if (!t || t.length > 80) msg = "Informe o título (até 80 caracteres).";
     else if (!DEPARTMENTS.includes(department)) msg = "Escolha o departamento.";
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) msg = "Informe a data.";
     else if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) msg = "Informe o horário (HH:mm) ou deixe em branco.";
-    else if (!l || l.length > 120) msg = "Informe o local (até 120 caracteres).";
+    else if (!l) msg = usingOther ? "Informe o local (até 120 caracteres)." : "Escolha o local.";
+    else if (l.length > 120) msg = "Informe o local (até 120 caracteres).";
     else if (d.length > 500) msg = "A descrição pode ter até 500 caracteres.";
     if (msg) {
       setError(msg);
@@ -120,20 +145,42 @@ function FormBody({ event, onClose, onSaved }: Props) {
           </div>
         </div>
         <div>
-          <label htmlFor={`${uid}-l`} className={label}>Local</label>
-          <input
-            id={`${uid}-l`}
-            className={field}
-            list={`${uid}-cong`}
-            value={location}
-            maxLength={120}
-            onChange={(e) => setLocation(e.target.value)}
-          />
-          <datalist id={`${uid}-cong`}>
-            {congregations.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          {(loading || pickerOk) && (
+            <>
+              <label htmlFor={`${uid}-l`} className={label}>Local</label>
+              <select
+                id={`${uid}-l`}
+                className={field}
+                value={loading ? "" : place}
+                disabled={loading}
+                onChange={(e) => setPlace(e.target.value)}
+              >
+                {loading ? (
+                  <option value="">Carregando…</option>
+                ) : (
+                  <>
+                    {place === "" && <option value="">Selecione o local…</option>}
+                    {congs.map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                    <option value={OTHER}>Outro (ao ar livre, outro espaço…)</option>
+                  </>
+                )}
+              </select>
+            </>
+          )}
+          {!loading && usingOther && (
+            <div className={pickerOk ? "mt-3" : ""}>
+              <label htmlFor={`${uid}-lo`} className={label}>Qual local?</label>
+              <input
+                id={`${uid}-lo`}
+                className={field}
+                value={otherText}
+                maxLength={120}
+                onChange={(e) => setOtherText(e.target.value)}
+              />
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor={`${uid}-ds`} className={label}>Descrição (opcional)</label>

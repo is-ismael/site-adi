@@ -1,37 +1,64 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import EventCard from "./EventCard";
 import EventDetails from "./EventDetails";
 import EventForm from "./EventForm";
 import MonthEventList from "./MonthEventList";
 import { friendlyError, listEventsByYear } from "@/lib/data";
-import { MONTHS, WEEKDAYS, currentYear, monthCells } from "@/lib/dates";
-import { FILTER_DEPARTMENTS } from "@/lib/departments";
+import { MONTHS, WEEKDAYS, currentMonthIndex, maxMonthIndex, monthCells, todayISO } from "@/lib/dates";
+import { DEPT_COLORS, FILTER_DEPARTMENTS } from "@/lib/departments";
 import type { Department, EventItem } from "@/lib/types";
 
 type Filter = "Todos" | Department;
 
+const MIN_MONTH = 2026 * 12; // janeiro de 2026
+const STEP = 3; // meses acrescentados a cada vez
+const pad = (n: number) => String(n).padStart(2, "0");
+
 export default function CalendarView() {
   const { profile } = useAuth();
-  const [year, setYear] = useState<number>(currentYear());
-  const [yearText, setYearText] = useState<string>(String(currentYear()));
   const [filter, setFilter] = useState<Filter>("Todos");
-  const [cache, setCache] = useState<Record<number, EventItem[]>>({});
+  const [events, setEvents] = useState<EventItem[] | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<EventItem | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
-  const cacheRef = useRef(cache);
-  cacheRef.current = cache;
 
-  const load = useCallback(async (y: number, force = false) => {
-    if (!force && cacheRef.current[y]) return;
+  // Data local e janela de meses só no cliente (evita divergência com o HTML estático).
+  const [today, setToday] = useState("");
+  const [cur, setCur] = useState(0);
+  const [max, setMax] = useState(0);
+  const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [offsets, setOffsets] = useState({ hdr: 0, bar: 0 });
+
+  const barRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const prevHeight = useRef<number | null>(null);
+  const positioned = useRef(false);
+
+  useEffect(() => {
+    const c = currentMonthIndex();
+    const mx = maxMonthIndex();
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setToday(todayISO());
+    setCur(c);
+    setMax(mx);
+    setRange({ start: Math.max(MIN_MONTH, c - 2), end: Math.min(mx, c + 3) });
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  const load = useCallback(async () => {
     setError("");
     try {
-      const items = await listEventsByYear(y);
-      setCache((c) => ({ ...c, [y]: items }));
+      const lastYear = Math.floor(maxMonthIndex() / 12);
+      const years: number[] = [];
+      for (let y = MIN_MONTH / 12; y <= lastYear; y++) years.push(y);
+      const lists = await Promise.all(years.map((y) => listEventsByYear(y)));
+      setEvents(lists.flat());
     } catch (e) {
       setError(friendlyError(e));
     }
@@ -39,10 +66,82 @@ export default function CalendarView() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(year);
-  }, [year, load]);
+    void load();
+  }, [load]);
 
-  const events = cache[year];
+  // Alturas do cabeçalho do site e da barra de filtros (para os elementos fixos).
+  useEffect(() => {
+    function measure() {
+      const hdr = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+      const bar = barRef.current?.getBoundingClientRect().height ?? 0;
+      setOffsets((o) => (o.hdr === hdr && o.bar === bar ? o : { hdr, bar }));
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    const hdrEl = document.querySelector("header");
+    if (ro) {
+      if (hdrEl) ro.observe(hdrEl);
+      if (barRef.current) ro.observe(barRef.current);
+    }
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [range]);
+
+  const scrollToCurrent = useCallback(
+    (smooth: boolean) => {
+      const el = document.getElementById(`mes-${cur}`);
+      if (!el) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: smooth && !reduce ? "smooth" : "auto" });
+    },
+    [cur],
+  );
+
+  // Posiciona no mês atual ao abrir; repete quando os eventos chegam (as linhas podem crescer).
+  const done = events !== null || error !== "";
+  useLayoutEffect(() => {
+    if (!range || offsets.hdr === 0) return;
+    if (!positioned.current || (done && !ready)) {
+      positioned.current = true;
+      scrollToCurrent(false);
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (done) setReady(true);
+  }, [range, offsets.hdr, done, ready, scrollToCurrent]);
+
+  // Preserva a posição quando meses são acrescentados acima.
+  useLayoutEffect(() => {
+    if (prevHeight.current !== null) {
+      const diff = document.documentElement.scrollHeight - prevHeight.current;
+      if (diff !== 0) window.scrollBy(0, diff);
+      prevHeight.current = null;
+    }
+  }, [range?.start]);
+
+  // Sentinelas: acrescentam meses perto do topo ou do fim.
+  useEffect(() => {
+    if (!ready || !range || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          if (en.target === topRef.current && range.start > MIN_MONTH) {
+            prevHeight.current = document.documentElement.scrollHeight;
+            setRange((r) => (r ? { ...r, start: Math.max(MIN_MONTH, r.start - STEP) } : r));
+          } else if (en.target === bottomRef.current && range.end < max) {
+            setRange((r) => (r ? { ...r, end: Math.min(max, r.end + STEP) } : r));
+          }
+        }
+      },
+      { rootMargin: "500px 0px" },
+    );
+    if (topRef.current) io.observe(topRef.current);
+    if (bottomRef.current) io.observe(bottomRef.current);
+    return () => io.disconnect();
+  }, [ready, range, max]);
 
   const byDay = useMemo(() => {
     const map: Record<string, EventItem[]> = {};
@@ -54,132 +153,191 @@ export default function CalendarView() {
     return map;
   }, [events, filter]);
 
-  // Eventos filtrados de cada mês (0 = janeiro), em ordem de data e horário (lista do celular).
+  // Eventos filtrados por mês ("AAAA-MM"), em ordem de data e horário (lista do celular).
   const byMonth = useMemo(() => {
-    const lists: EventItem[][] = Array.from({ length: 12 }, () => []);
+    const map: Record<string, EventItem[]> = {};
     for (const ev of events ?? []) {
       if (filter !== "Todos" && ev.department !== filter) continue;
-      lists[Number(ev.date.slice(5, 7)) - 1].push(ev);
+      (map[ev.date.slice(0, 7)] ??= []).push(ev);
     }
-    for (const l of lists) l.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-    return lists;
+    for (const k of Object.keys(map)) map[k].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    return map;
   }, [events, filter]);
 
-  function onYearChange(text: string) {
-    setYearText(text);
-    const n = Number(text);
-    if (text.trim() !== "" && Number.isInteger(n) && n >= 2020 && n <= 2100) setYear(n);
-  }
+  const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+  const pillBase = `inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-base font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
+  const stickyTop = offsets.hdr + offsets.bar;
 
-  async function afterChange(years: (number | null)[]) {
-    const set = new Set(years.filter((y): y is number => y !== null));
-    setCache((c) => {
-      const next = { ...c };
-      set.forEach((y) => delete next[y]);
-      return next;
-    });
-    cacheRef.current = Object.fromEntries(Object.entries(cacheRef.current).filter(([k]) => !set.has(Number(k))));
-    await load(year, true);
-  }
-
-  const pill = (active: boolean) =>
-    `min-h-11 rounded-full border px-4 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-      active ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white text-slate-800"
-    }`;
+  const months: number[] = [];
+  if (range) for (let i = range.start; i <= range.end; i++) months.push(i);
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-8">
-      <h1 className="text-3xl font-bold text-slate-900">Calendário de Eventos</h1>
-      <p className="mt-1 text-base text-slate-600">
-        Consulte os eventos por departamento e veja o que acontece em cada dia.
-      </p>
+    <div className="mx-auto w-full max-w-7xl pb-16">
+      <div className="px-4 pt-8">
+        <h1 className="text-3xl font-bold text-slate-900">Calendário de Eventos</h1>
+        <p className="mt-1 text-base text-slate-600">
+          Consulte os eventos por departamento e veja o que acontece em cada dia.
+        </p>
+      </div>
 
-      <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-        <h2 className="text-lg font-bold text-slate-900">Filtrar por Ano &amp; Departamento</h2>
-        <div className="mt-3 flex flex-col gap-4">
-          <div>
-            <label htmlFor="cal-ano" className="mb-1 block text-sm font-bold text-slate-700">Ano</label>
-            <input
-              id="cal-ano"
-              type="number"
-              min={2020}
-              max={2100}
-              value={yearText}
-              onChange={(e) => onYearChange(e.target.value)}
-              className="min-h-11 w-32 rounded-[10px] border border-slate-300 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
-              aria-describedby="cal-ano-ajuda"
-            />
-            <p id="cal-ano-ajuda" className="mt-1 text-sm text-slate-500">2020 a 2100</p>
+      <div
+        ref={barRef}
+        style={{ top: offsets.hdr }}
+        className="sticky z-30 mt-4 border-b border-slate-200 bg-[#F8FAFC]/85 backdrop-blur-md"
+      >
+        <div className="flex items-center gap-2 px-4 py-2">
+          <div
+            role="group"
+            aria-label="Departamento"
+            className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <button
+              type="button"
+              aria-pressed={filter === "Todos"}
+              onClick={() => setFilter("Todos")}
+              className={`${pillBase} ${
+                filter === "Todos" ? "border-[#2563EB] bg-[#2563EB] !text-white" : "border-slate-300 bg-white"
+              }`}
+            >
+              Todos
+            </button>
+            {FILTER_DEPARTMENTS.map((d) => {
+              const c = DEPT_COLORS[d];
+              const active = filter === d;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(d)}
+                  style={{
+                    backgroundColor: c.bg,
+                    borderColor: active ? c.strong : c.border,
+                    boxShadow: active ? `0 0 0 2px ${c.strong}` : undefined,
+                  }}
+                  className={pillBase}
+                >
+                  <span aria-hidden="true" style={{ backgroundColor: c.strong }} className="h-2.5 w-2.5 rounded-full" />
+                  {d}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Departamento">
-            {(["Todos", ...FILTER_DEPARTMENTS] as Filter[]).map((d) => (
-              <button key={d} type="button" aria-pressed={filter === d} onClick={() => setFilter(d)} className={pill(filter === d)}>
-                {d}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => scrollToCurrent(true)}
+            className={`min-h-11 shrink-0 rounded-full border border-[#2563EB] bg-white px-4 text-base font-bold text-[#2563EB] ${focus}`}
+          >
+            Hoje
+          </button>
           {profile && (
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setFormOpen(true);
-                }}
-                className="min-h-11 rounded-[10px] bg-[#2563EB] px-4 text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-              >
-                + Adicionar evento
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+              className={`hidden min-h-11 shrink-0 rounded-[10px] bg-[#2563EB] px-4 text-base font-bold text-white sm:block ${focus}`}
+            >
+              + Adicionar evento
+            </button>
           )}
         </div>
-      </section>
+      </div>
+
+      {profile && (
+        <div className="px-4 pt-3 sm:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+            className={`min-h-11 rounded-[10px] bg-[#2563EB] px-4 text-base font-bold text-white ${focus}`}
+          >
+            + Adicionar evento
+          </button>
+        </div>
+      )}
 
       {error && (
-        <p role="alert" className="mt-6 rounded-[10px] bg-red-50 p-3 font-bold text-red-700">
+        <p role="alert" className="mx-4 mt-6 rounded-[10px] bg-red-50 p-3 font-bold text-red-700">
           {error}{" "}
-          <button type="button" onClick={() => void load(year, true)} className="underline">
+          <button type="button" onClick={() => void load()} className="underline">
             Tentar de novo
           </button>
         </p>
       )}
-      {!events && !error && <p className="mt-6 text-slate-600">Carregando eventos...</p>}
+      {!events && !error && <p className="px-4 pt-6 text-slate-600">Carregando eventos...</p>}
 
-      {events && (
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-6">
-          {MONTHS.map((name, m) => (
-            <section
-              key={name}
-              className="min-w-0 max-lg:-mx-3 max-lg:border-0 max-lg:border-t max-lg:border-slate-200 max-lg:pt-4 max-lg:first:border-t-0 max-lg:first:pt-0 lg:rounded-2xl lg:border lg:border-[#E2E8F0] lg:bg-white lg:p-4"
-            >
-              <h2 className="mb-3 text-lg font-bold text-slate-900 max-lg:px-3">
-                {name} {year}
-              </h2>
-              <div className="grid grid-cols-7 gap-0.5 lg:gap-1">
-                {WEEKDAYS.map((w) => (
-                  <div key={w} className="text-center text-xs font-bold text-slate-500 sm:text-sm">
-                    {w}
-                  </div>
-                ))}
-                {monthCells(year, m).map((day, i) => {
-                  if (day === null)
-                    return <div key={i} className="min-h-12 rounded-md border border-dashed border-slate-200 bg-slate-50 lg:rounded" />;
-                  const iso = `${year}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                  return (
-                    <div key={i} className="min-h-12 min-w-0 overflow-hidden rounded-md border border-slate-200 p-1 lg:rounded">
-                      <div className="text-xs font-bold text-slate-800 sm:text-sm">{day}</div>
-                      <div className="mt-1 flex flex-col gap-1">
-                        {(byDay[iso] ?? []).map((ev) => (
-                          <EventCard key={ev.id} event={ev} onOpen={setSelected} />
-                        ))}
-                      </div>
+      {range && (
+        <div style={{ overflowAnchor: "none" }}>
+          <div ref={topRef} aria-hidden="true" className="h-px" />
+          {months.map((idx) => {
+            const y = Math.floor(idx / 12);
+            const m = idx % 12;
+            const key = `${y}-${pad(m + 1)}`;
+            const name = MONTHS[m];
+            return (
+              <section
+                key={idx}
+                id={`mes-${idx}`}
+                style={{ scrollMarginTop: stickyTop }}
+                className="mt-6 min-w-0"
+              >
+                <h2
+                  style={{ top: stickyTop }}
+                  className="sticky z-20 border-b border-slate-200 bg-[#F8FAFC]/90 px-4 py-2 text-xl font-bold text-slate-900 backdrop-blur-sm"
+                >
+                  {name} de {y}
+                </h2>
+                <div className="grid grid-cols-7 border-l border-slate-200 bg-white lg:rounded-b-2xl">
+                  {WEEKDAYS.map((w) => (
+                    <div
+                      key={w}
+                      className="border-b border-r border-slate-200 bg-slate-50 py-1 text-center text-xs font-bold text-slate-500 sm:text-sm"
+                    >
+                      {w}
                     </div>
-                  );
-                })}
-              </div>
-              <MonthEventList monthName={name} events={byMonth[m]} onOpen={setSelected} />
-            </section>
-          ))}
+                  ))}
+                  {monthCells(y, m).map((day, i) => {
+                    if (day === null)
+                      return <div key={i} className="min-h-14 border-b border-r border-slate-200 bg-slate-50 lg:min-h-28" />;
+                    const iso = `${key}-${pad(day)}`;
+                    const isToday = iso === today;
+                    return (
+                      <div
+                        key={i}
+                        aria-current={isToday ? "date" : undefined}
+                        className={`min-h-14 min-w-0 overflow-hidden border-b border-r p-1 lg:min-h-28 lg:p-1.5 ${
+                          isToday
+                            ? "relative border-slate-200 bg-blue-50 shadow-[inset_0_0_0_2px_#2563EB]"
+                            : "border-slate-200"
+                        }`}
+                      >
+                        <div
+                          className={
+                            isToday
+                              ? "flex h-6 w-6 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white sm:text-sm"
+                              : "flex h-6 w-6 items-center justify-center text-xs font-bold text-slate-800 sm:text-sm"
+                          }
+                        >
+                          {day}
+                        </div>
+                        <div className="mt-0.5 flex flex-col gap-0.5 lg:mt-1 lg:gap-1">
+                          {(byDay[iso] ?? []).map((ev) => (
+                            <EventCard key={ev.id} event={ev} onOpen={setSelected} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <MonthEventList monthName={name} events={byMonth[key] ?? []} onOpen={setSelected} />
+              </section>
+            );
+          })}
+          <div ref={bottomRef} aria-hidden="true" className="h-px" />
         </div>
       )}
 
@@ -191,18 +349,18 @@ export default function CalendarView() {
           setEditing(ev);
           setFormOpen(true);
         }}
-        onDeleted={(ev) => {
+        onDeleted={() => {
           setSelected(null);
-          void afterChange([Number(ev.date.slice(0, 4))]);
+          void load();
         }}
       />
       <EventForm
         open={formOpen}
         event={editing}
         onClose={() => setFormOpen(false)}
-        onSaved={(oldY, newY) => {
+        onSaved={() => {
           setFormOpen(false);
-          void afterChange([oldY, newY]);
+          void load();
         }}
       />
     </div>
