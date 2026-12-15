@@ -148,6 +148,11 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
   const erro = avisos.status === "error" && eventos.status === "error";
   const item = itens[atual];
   const foto = item && photos.length > 0 ? photos[atual % photos.length] : null;
+  // Comunicado com imagem usa a imagem dele; senão, o rodízio das fotos (RN16).
+  const imagemAviso = item?.kind === "notice" && item.data.imageUrl ? item.data.imageUrl : "";
+  const fundo = imagemAviso
+    ? imagemAviso.startsWith("/") ? asset(imagemAviso) : imagemAviso
+    : foto ? asset(foto.src) : null;
 
   return (
     <section data-reveal className="reveal card p-4 sm:p-6" aria-labelledby="mural-titulo">
@@ -192,8 +197,8 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
             onTouchEnd={(e) => onTouchEnd(e.changedTouches[0].clientX)}
           >
             <div key={item.id} className="mural-slide absolute inset-0">
-              {foto && (
-                <img src={asset(foto.src)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              {fundo && (
+                <img src={fundo} alt="" className="absolute inset-0 h-full w-full object-cover" />
               )}
               <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/40 to-black/10" />
               <div className="absolute inset-x-0 bottom-0 min-w-0 p-4 sm:p-5">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOutUser, useAuth } from "@/components/AuthProvider";
+import SocialLinks from "@/components/SocialLinks";
 import { asset } from "@/lib/asset";
 import { siteConfig } from "@/lib/site-config";
 
@@ -178,6 +179,7 @@ export default function Header() {
               Login
             </Link>
           )}
+          <SocialLinks className="justify-center pt-1 min-[900px]:hidden" />
         </div>
       </div>
     </header>

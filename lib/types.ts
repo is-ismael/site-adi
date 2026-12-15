@@ -48,6 +48,7 @@ export interface Notice {
   endDate: string; // "AAAA-MM-DD"
   pinned: boolean;
   showPublished: boolean; // mostra "Publicado …" no mural (RN16)
+  imageUrl: string; // "" ou https://… ou /avisos/… (RN16)
   updatedBy: string;
   updatedAt: Date | null;
 }

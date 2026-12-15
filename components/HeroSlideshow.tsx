@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asset } from "@/lib/asset";
 import type { Photo } from "@/lib/photos";
@@ -68,14 +67,10 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
           ))}
         </h1>
         <p className="hero-slogan">Desde 1933 pregando que Jesus Salva, Cura, Batiza e Voltará</p>
-        <div className="hero-actions">
-          <Link href="/calendario" className="btn-primary">
-            Ver calendário
-          </Link>
-          <Link href="/pedidos" className="btn-outline-light">
-            Enviar pedido de oração
-          </Link>
-        </div>
+        <p className="hero-welcome">
+          Nosso desejo é ser uma bênção em sua vida e na de sua família. Com mais de 80 congregações na região, sempre
+          há um lugar perto de você para nos visitar. 🙏
+        </p>
       </div>
 
       {caption && <p className="hero-caption">{caption}</p>}

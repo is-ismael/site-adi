@@ -243,6 +243,7 @@ function toNotice(id: string, x: DocumentData): Notice {
     endDate: x.endDate,
     pinned: x.pinned === true,
     showPublished: x.showPublished === true,
+    imageUrl: x.imageUrl ?? "",
     updatedBy: x.updatedBy,
     updatedAt: toDate(x.updatedAt),
   };
@@ -280,6 +281,7 @@ export async function saveNotice(input: NoticeInput, uid: string, id?: string): 
     endDate: input.endDate,
     pinned: input.pinned === true,
     showPublished: input.showPublished === true,
+    imageUrl: (input.imageUrl ?? "").trim(),
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   };

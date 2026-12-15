@@ -42,7 +42,7 @@ service cloud.firestore {
 
     // Aviso do mural (RN16). endDate é texto AAAA-MM-DD (o limite de 90 dias é conferido na tela).
     function validNotice(d) {
-      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'endDate', 'pinned', 'showPublished', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'endDate', 'pinned', 'showPublished', 'imageUrl', 'updatedBy', 'updatedAt'])
         && d.keys().hasAll(['title', 'text', 'department', 'link', 'linkLabel', 'endDate', 'pinned', 'updatedBy', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.text is string && d.text.size() <= 400
@@ -52,6 +52,8 @@ service cloud.firestore {
         && d.endDate is string && d.endDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && d.pinned is bool
         && (!('showPublished' in d) || d.showPublished is bool)
+        && (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() <= 500
+            && (d.imageUrl == '' || d.imageUrl.matches('^https://.+') || d.imageUrl.matches('^/avisos/.+'))))
         && d.updatedBy == request.auth.uid
         && d.updatedAt == request.time;
     }

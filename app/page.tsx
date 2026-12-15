@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { asset } from "@/lib/asset";
 import { listPhotos } from "@/lib/photos";
-import { siteConfig } from "@/lib/site-config";
 import HeroSlideshow from "@/components/HeroSlideshow";
 import PhotoMarquee from "@/components/PhotoMarquee";
 import RevealOnScroll from "@/components/RevealOnScroll";
@@ -16,49 +16,45 @@ const cards = [
 
 export default function HomePage() {
   const photos = listPhotos();
-  const link = "font-bold text-brand underline underline-offset-2 hover:text-navy";
+  // Segunda foto se houver; senão, a primeira (ESPECIFICACAO §3, item 4)
+  const visitPhoto = photos[1] ?? photos[0];
 
   return (
     <>
       <RevealOnScroll />
       <HeroSlideshow photos={photos} />
 
-      <div id="conteudo" className="mx-auto max-w-5xl scroll-mt-20 px-4 py-12">
-        <section data-reveal className="reveal text-center">
-          <p className="mx-auto max-w-2xl text-lg leading-relaxed">
-            Nosso desejo é ser uma bênção em sua vida e na de sua família. Com mais de 80 congregações na região,
-            sempre há um lugar perto de você para nos visitar.
-          </p>
-          <p className="mt-4 text-base">
-            Pastor Presidente: {siteConfig.president} | Instagram:{" "}
-            <a className={link} href={siteConfig.instagram.url} target="_blank" rel="noopener noreferrer">
-              {siteConfig.instagram.label}
-            </a>{" "}
-            | Facebook:{" "}
-            <a className={link} href={siteConfig.facebook.url} target="_blank" rel="noopener noreferrer">
-              {siteConfig.facebook.label}
-            </a>
-          </p>
-        </section>
-
-        <div className="mt-10">
-          <NoticeBoard photos={photos} />
-        </div>
+      <div id="conteudo" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-12">
+        <NoticeBoard photos={photos} />
 
         <section
           data-reveal
-          className="reveal mt-10 flex flex-col items-center gap-4 rounded-2xl bg-brand px-6 py-8 text-center text-white sm:flex-row sm:justify-between sm:text-left"
-          aria-labelledby="congregacao-titulo"
+          className="reveal card mt-12 grid items-center gap-6 p-5 sm:grid-cols-2 sm:p-8"
+          aria-labelledby="visita-titulo"
         >
-          <h2 id="congregacao-titulo" className="text-xl font-bold text-white sm:text-2xl">
-            Encontre a congregação mais perto de você
-          </h2>
-          <Link href="/congregacoes/?perto=1" className="btn-primary shrink-0">
-            Ver no mapa
-          </Link>
+          {visitPhoto && (
+            <img
+              src={asset(visitPhoto.src)}
+              alt={visitPhoto.caption}
+              loading="lazy"
+              className="h-56 w-full rounded-2xl object-cover sm:h-72"
+            />
+          )}
+          <div className="flex flex-col items-center gap-5 text-center sm:items-start sm:text-left">
+            <h2 id="visita-titulo" className="text-2xl font-bold sm:text-3xl">
+              Venha nos visitar! Encontre a igreja mais perto de você:
+            </h2>
+            <Link href="/congregacoes/?perto=1" className="btn-primary">
+              Ver no mapa
+            </Link>
+          </div>
         </section>
+      </div>
 
-        <section className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2" aria-label="Acesso rápido">
+      <LiveSection />
+
+      <div className="mx-auto max-w-5xl px-4 pt-12">
+        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2" aria-label="Acesso rápido">
           {cards.map((c, i) => (
             <article key={c.n} data-reveal style={{ "--d": `${i * 120}ms` } as React.CSSProperties} className="reveal home-card card flex flex-col gap-3 p-6">
               <span className="home-card-num" aria-hidden="true">
@@ -73,8 +69,6 @@ export default function HomePage() {
           ))}
         </section>
       </div>
-
-      <LiveSection />
 
       {photos.length > 0 && (
         <section className="pb-12 pt-12" aria-labelledby="momentos">

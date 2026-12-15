@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
+import { asset } from "@/lib/asset";
 import { deleteNotice, friendlyError, listNoticesForAdmin, saveNotice } from "@/lib/data";
 import { DEPARTMENTS } from "@/lib/departments";
 import { addDaysISO, formatDateBR, todayISO } from "@/lib/dates";
@@ -21,6 +22,7 @@ function Manager() {
   const [department, setDepartment] = useState<Department | "">(admin ? "" : (profile?.department ?? ""));
   const [link, setLink] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [endDate, setEndDate] = useState(() => addDaysISO(todayISO(), 7));
   const [pinned, setPinned] = useState(false);
   const [showPublished, setShowPublished] = useState(false);
@@ -49,6 +51,7 @@ function Manager() {
     setDepartment(admin ? "" : (profile?.department ?? ""));
     setLink("");
     setLinkLabel("");
+    setImageUrl("");
     setEndDate(addDaysISO(todayISO(), 7));
     setPinned(false);
     setShowPublished(false);
@@ -61,6 +64,7 @@ function Manager() {
     setDepartment(n.department ?? "");
     setLink(n.link);
     setLinkLabel(n.linkLabel);
+    setImageUrl(n.imageUrl);
     setEndDate(n.endDate);
     setPinned(n.pinned);
     setShowPublished(n.showPublished);
@@ -92,9 +96,14 @@ function Manager() {
       setErr("Informe o texto do botão do link.");
       return;
     }
+    const img = imageUrl.trim();
+    if ((img && !(img.startsWith("https://") || img.startsWith("/avisos/"))) || img.length > 500) {
+      setErr("A imagem deve começar com https:// (até 500 caracteres).");
+      return;
+    }
     setBusy(true);
     try {
-      await saveNotice({ title, text, department: dept, link: l, linkLabel, endDate, pinned, showPublished }, user.uid, editId);
+      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, endDate, pinned, showPublished }, user.uid, editId);
       setMsg(editId ? "Aviso atualizado." : "Aviso publicado.");
       reset();
       await load();
@@ -162,6 +171,27 @@ function Manager() {
         <div className="flex flex-col gap-1">
           <label htmlFor="av-label" className="font-semibold">Texto do botão (opcional)</label>
           <input id="av-label" maxLength={30} placeholder="Fazer inscrição" value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} className={input} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="av-imagem" className="font-semibold">Imagem (opcional)</label>
+          <input
+            id="av-imagem"
+            type="text"
+            maxLength={500}
+            placeholder="https://..."
+            aria-describedby="av-imagem-ajuda"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            className={input}
+          />
+          <p id="av-imagem-ajuda" className="text-sm">Cole o endereço de uma imagem (https://...)</p>
+          {(imageUrl.trim().startsWith("https://") || imageUrl.trim().startsWith("/avisos/")) && (
+            <img
+              src={imageUrl.trim().startsWith("/") ? asset(imageUrl.trim()) : imageUrl.trim()}
+              alt="Pré-visualização da imagem do aviso"
+              className="mt-2 h-24 w-auto max-w-full self-start rounded-[10px] border border-line object-cover"
+            />
+          )}
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="av-data" className="font-semibold">Mostrar até</label>
