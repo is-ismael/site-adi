@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AdminGuard from "@/components/AdminGuard";
 import { friendlyError, listStatsSince } from "@/lib/data";
@@ -77,6 +77,16 @@ function range(h: number): string {
 
 function HoursChart({ rows }: { rows: DailyStats[] }) {
   const [active, setActive] = useState<number | null>(null);
+  // O SVG usa a largura real do quadro (1 unidade = 1 px), para o texto não crescer com a tela.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(480);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(280, Math.round(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const totals = useMemo(
     () => Array.from({ length: 24 }, (_, h) => {
       const k = String(h).padStart(2, "0");
@@ -87,9 +97,8 @@ function HoursChart({ rows }: { rows: DailyStats[] }) {
   const total = totals.reduce((s, n) => s + n, 0);
   const peak = totals.indexOf(Math.max(...totals));
 
-  const W = 480;
   const H = 220;
-  const L = 34;
+  const L = 40;
   const R = 6;
   const T = 14;
   const B = 24;
@@ -119,24 +128,27 @@ function HoursChart({ rows }: { rows: DailyStats[] }) {
       {total === 0 ? (
         <p className="mt-4">
           Ainda não há dados por hora neste período. A contagem por hora começou em{" "}
-          {todayISO().split("-").reverse().join("/")}.
+          15/12/2026.
         </p>
       ) : (
         <>
           <p className="mt-3 font-semibold text-slate-700">
             Horário de mais acessos: {range(peak)} ({plural(peakN)})
           </p>
+          <div ref={boxRef} className="mt-2 w-full">
           <svg
             role="img"
+            width={W}
+            height={H}
             aria-label={label}
             viewBox={`0 0 ${W} ${H}`}
-            className="mt-2 block w-full"
+            className="block"
             onMouseLeave={() => setActive(null)}
           >
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#e2e8f0" strokeWidth={1} />
-                <text x={L - 4} y={y(v) + 3} textAnchor="end" fontSize={10} fill="#64748b">{v}</text>
+                <text x={L - 4} y={y(v) + 3} textAnchor="end" fontSize={12} fill="#64748b">{v}</text>
               </g>
             ))}
             {totals.map((n, h) => {
@@ -153,7 +165,7 @@ function HoursChart({ rows }: { rows: DailyStats[] }) {
                     />
                   )}
                   {h % 3 === 0 && (
-                    <text x={x + bw / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="#64748b">{h}h</text>
+                    <text x={x + bw / 2} y={H - 8} textAnchor="middle" fontSize={12} fill="#64748b">{h}h</text>
                   )}
                 </g>
               );
@@ -178,18 +190,19 @@ function HoursChart({ rows }: { rows: DailyStats[] }) {
             ))}
             {active !== null && (() => {
               const text = `${range(active)}: ${plural(totals[active])}`;
-              const tw = text.length * 6 + 14;
+              const tw = text.length * 7 + 16;
               const cx = L + active * slot + slot / 2;
               const tx = Math.min(Math.max(cx - tw / 2, L), W - R - tw);
               const ty = Math.max(0, y(totals[active]) - 30);
               return (
                 <g pointerEvents="none">
-                  <rect x={tx} y={ty} width={tw} height={22} rx={4} fill="#0f172a" />
-                  <text x={tx + tw / 2} y={ty + 15} textAnchor="middle" fontSize={11} fill="#f8fafc">{text}</text>
+                  <rect x={tx} y={ty} width={tw} height={24} rx={4} fill="#0f172a" />
+                  <text x={tx + tw / 2} y={ty + 16} textAnchor="middle" fontSize={13} fill="#f8fafc">{text}</text>
                 </g>
               );
             })()}
           </svg>
+          </div>
           <details className="mt-3">
             <summary className="cursor-pointer font-semibold">Ver tabela</summary>
             <table className="mt-2 w-full max-w-sm text-left text-sm">
