@@ -3,8 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { applyEmailVerification, checkResetCode, confirmNewPassword, friendlyError } from "@/lib/data";
-
-const input = "rounded-[10px] border border-line px-3";
+import PasswordInput from "@/components/PasswordInput";
 
 function AcaoContent() {
   const router = useRouter();
@@ -52,7 +51,7 @@ function AcaoContent() {
     e.preventDefault();
     setError("");
     if (password !== confirm) {
-      setError("As senhas não são iguais.");
+      setError("As senhas não conferem.");
       return;
     }
     setBusy(true);
@@ -89,14 +88,8 @@ function AcaoContent() {
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <h1 className="text-2xl font-bold">Nova senha</h1>
           <p>Conta: {email}</p>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="ac-senha" className="font-semibold">Nova senha</label>
-            <input id="ac-senha" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="ac-confirma" className="font-semibold">Confirmar senha</label>
-            <input id="ac-confirma" type="password" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
-          </div>
+          <PasswordInput id="ac-senha" label="Nova senha" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="ac-confirma" label="Confirmar senha" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {busy ? "Salvando..." : "Salvar nova senha"}

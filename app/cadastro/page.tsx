@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { friendlyError, getInvite, isInviteUsable, registerWithInvite } from "@/lib/data";
 import type { Invite } from "@/lib/types";
+import PasswordInput from "@/components/PasswordInput";
 
 const input = "rounded-[10px] border border-line px-3";
 
@@ -40,7 +41,7 @@ function CadastroForm() {
     e.preventDefault();
     setError("");
     if (password !== confirm) {
-      setError("As senhas não são iguais.");
+      setError("As senhas não conferem.");
       return;
     }
     setBusy(true);
@@ -82,14 +83,8 @@ function CadastroForm() {
             <label htmlFor="ca-email" className="font-semibold">E-mail</label>
             <input id="ca-email" type="email" required maxLength={160} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="ca-senha" className="font-semibold">Senha (mínimo 8 caracteres)</label>
-            <input id="ca-senha" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="ca-confirma" className="font-semibold">Confirmar senha</label>
-            <input id="ca-confirma" type="password" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
-          </div>
+          <PasswordInput id="ca-senha" label="Senha (mínimo 8 caracteres)" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="ca-confirma" label="Confirmar senha" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {busy ? "Criando..." : "Criar conta"}

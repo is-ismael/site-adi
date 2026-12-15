@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { bootstrapAdmin, friendlyError, isBootstrapped } from "@/lib/data";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function PrimeiroAcessoPage() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export default function PrimeiroAcessoPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,6 +27,10 @@ export default function PrimeiroAcessoPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (password !== confirm) {
+      setError("As senhas não conferem.");
+      return;
+    }
     setBusy(true);
     try {
       await bootstrapAdmin({ name, email, password });
@@ -58,10 +64,8 @@ export default function PrimeiroAcessoPage() {
               <label htmlFor="pa-email" className="font-semibold">E-mail</label>
               <input id="pa-email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="pa-senha" className="font-semibold">Senha (mínimo 8 caracteres)</label>
-              <input id="pa-senha" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
-            </div>
+            <PasswordInput id="pa-senha" label="Senha (mínimo 8 caracteres)" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="pa-confirma" label="Confirmar senha" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
               {busy ? "Criando..." : "Criar Administrador"}

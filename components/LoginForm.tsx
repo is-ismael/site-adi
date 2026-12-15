@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { friendlyError, requestPasswordHelp, sendPasswordReset, signIn } from "@/lib/data";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -102,18 +103,14 @@ export default function LoginForm() {
           className="rounded-[10px] border border-line px-3"
         />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="login-senha" className="font-semibold">Senha</label>
-        <input
-          id="login-senha"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded-[10px] border border-line px-3"
-        />
-      </div>
+      <PasswordInput
+        id="login-senha"
+        label="Senha"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
       {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
       {info && <p role="status" className="font-semibold text-green-700">{info}</p>}
       <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
