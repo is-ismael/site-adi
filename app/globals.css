@@ -593,21 +593,24 @@
   }
 }
 
-/* Realce do menu no computador, pedido pela tela de login. */
+/* Contorno piscando no menu, pedido pela tela de login. No celular fica por dentro do painel. */
+.menu-destaque {
+  border-radius: 12px;
+  outline: 4px solid var(--color-gold);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 6px #dc9b1480;
+  animation: menu-destaque 0.7s steps(1, end) infinite;
+}
 @media (min-width: 900px) {
   .menu-destaque {
-    border-radius: 12px;
-    outline: 3px solid var(--color-gold);
     outline-offset: 4px;
-    animation: menu-destaque 1s ease-in-out infinite;
+    box-shadow: 0 0 0 12px #dc9b1466;
   }
 }
 @keyframes menu-destaque {
-  0%, 100% { box-shadow: 0 0 0 4px #dc9b1400; }
-  50% { box-shadow: 0 0 0 12px #dc9b1466; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .menu-destaque {
-    animation: none;
+  50% {
+    outline-color: transparent;
+    box-shadow: none;
   }
 }
+/* Pisca também com "movimento reduzido": só troca de cor, lenta (< 3 por segundo) e por 4 s. */

@@ -36,7 +36,7 @@ export default function Header() {
 
   const [open, setOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
-  const [destaque, setDestaque] = useState(false); // realça o menu no computador
+  const [destaque, setDestaque] = useState(false); // contorno do menu piscando
   const btnRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const authRef = useRef<HTMLDivElement>(null);
@@ -69,18 +69,17 @@ export default function Header() {
     };
   }, [open]);
 
-  // Celular: abre o menu. Computador (menu sempre visível): realça por alguns segundos.
+  // Faz o contorno do menu piscar; no celular, abre o menu antes.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     function onShow() {
-      if (window.matchMedia("(min-width: 900px)").matches) {
-        clearTimeout(timer);
-        setDestaque(true);
-        timer = setTimeout(() => setDestaque(false), 3000);
-      } else {
+      if (!window.matchMedia("(min-width: 900px)").matches) {
         setOpen(true);
         btnRef.current?.focus();
       }
+      clearTimeout(timer);
+      setDestaque(true);
+      timer = setTimeout(() => setDestaque(false), 4200); // 6 piscadas
     }
     window.addEventListener(SHOW_MENU_EVENT, onShow);
     return () => {
