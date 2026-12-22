@@ -10,16 +10,25 @@ import { SHOW_MENU_EVENT } from "@/lib/menu";
 import { siteConfig } from "@/lib/site-config";
 
 const MENU = [
-  { href: "/", label: "Início" },
-  { href: "/calendario", label: "Calendário" },
-  { href: "/congregacoes", label: "Congregações" },
-  { href: "/pedidos", label: "Pedidos de oração" },
-  { href: "/ofertas", label: "Dízimos e ofertas" },
+  // icon: traços de um SVG 24×24
+  { href: "/", label: "Início", icon: "M3 11.5 12 4l9 7.5M5 10v10h14V10M10 20v-6h4v6" },
+  { href: "/calendario", label: "Calendário", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
+  { href: "/congregacoes", label: "Congregações", icon: "M12 2v5M10 4h4M5 21v-9l7-5 7 5v9M3 21h18M10 21v-4a2 2 0 0 1 4 0v4" },
+  {
+    href: "/pedidos",
+    label: "Pedidos de oração",
+    icon: "M11 3.5c-1.5.5-2 2-2.500 4.5L7 14l-4 3.500L6.500 21l4-3c.8-.6 1-1.3 1-2.500V4.500a.8.8 0 0 0-.5-1zM13 3.500c1.500.5 2 2 2.500 4.500L17 14l4 3.500-3.500 3.500-4-3c-.8-.6-1-1.3-1-2.500V4.500a.8.8 0 0 1 .5-1z",
+  },
+  {
+    href: "/ofertas",
+    label: "Dízimos e ofertas",
+    icon: "M12 11C8 8.500 7 6 8.500 4.500S11 4 12 6c1-2 2-3 3.500-1.500S16 8.500 12 11zM3 15h4l4 1h3a1.500 1.500 0 0 1 0 3h-4M16 17.500l3-1.500a1.500 1.500 0 0 1 1.500 2.500L15 22H8l-2-1H3",
+  },
 ];
 
 // Abaixo de 900 px: links em coluna com 48 px; acima, linha como antes.
 const linkClass =
-  "inline-flex min-h-12 w-full items-center rounded-[10px] px-3 text-base font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto min-[900px]:text-[0.95rem]";
+  "inline-flex min-h-12 w-full items-center gap-3 min-[900px]:flex-col min-[900px]:justify-center min-[900px]:gap-1 rounded-[10px] px-3 text-base font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto min-[900px]:text-[0.95rem]";
 
 const authClass =
   "inline-flex min-h-12 w-full items-center justify-center rounded-[10px] border border-white/40 px-4 text-base font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto";
@@ -172,6 +181,9 @@ export default function Header() {
                     aria-current={isCurrent ? "page" : undefined}
                     className={`${linkClass} ${isCurrent ? "bg-white/15 text-gold" : ""}`}
                   >
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                      <path d={item.icon} />
+                    </svg>
                     {item.label}
                   </Link>
                 </li>
