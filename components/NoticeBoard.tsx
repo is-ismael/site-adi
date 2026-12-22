@@ -97,7 +97,7 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
   const [idx, setIdx] = useState(0);
   const [hover, setHover] = useState(false);
   const [foco, setFoco] = useState(false);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(false); // a pessoa clicou num destaque: para o carrossel
   const [oculto, setOculto] = useState(false);
   const [reduzido, setReduzido] = useState(false);
   const [touchX, setTouchX] = useState<number | null>(null);
@@ -163,7 +163,10 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
     if (touchX === null || total < 2) return;
     const dx = x - touchX;
     setTouchX(null);
-    if (Math.abs(dx) >= 40) ir(atual + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) >= 40) {
+      setManual(true);
+      ir(atual + (dx < 0 ? 1 : -1));
+    }
   }
 
   const carregando = avisos.status === "loading" || eventos.status === "loading";
@@ -205,6 +208,7 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
       {!carregando && item && (
         <div
           className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_300px]"
+          onClick={() => setManual(true)}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
           onFocus={() => setFoco(true)}
@@ -273,19 +277,7 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
 
           {/* Lista */}
           <div className="min-w-0">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold">Em destaque</h3>
-              {total > 1 && !reduzido && (
-                <button
-                  type="button"
-                  aria-pressed={manual}
-                  onClick={() => setManual((v) => !v)}
-                  className="min-h-11 rounded-[10px] border border-line px-3 text-sm font-bold text-slate-800 hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                >
-                  {manual ? "Continuar" : "Pausar"}
-                </button>
-              )}
-            </div>
+            <h3 className="mb-2 text-lg font-bold">Em destaque</h3>
             <ul className="mural-lista flex max-h-[19rem] flex-col gap-1 overflow-y-auto" aria-label="Itens do mural">
               {itens.map((it, i) => (
                 <li key={it.id} className="min-w-0">
