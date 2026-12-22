@@ -121,7 +121,7 @@ function Conteudo() {
   const lista = useMemo(() => {
     const q = norm(busca.trim());
     const base = (itens ?? [])
-      .filter((c) => !q || norm(c.name).includes(q) || norm(c.location).includes(q))
+      .filter((c) => !q || norm(c.name).includes(q) || norm(c.location).includes(q) || norm(c.pastorName).includes(q))
       .map((c) => ({
         c,
         km: userPos && c.lat !== null && c.lng !== null ? haversineKm(userPos, { lat: c.lat, lng: c.lng }) : null,
@@ -190,6 +190,7 @@ function Conteudo() {
             <input
               id="busca-cong"
               type="search"
+              placeholder="Nome, endereço ou pastor local"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:max-w-md"
