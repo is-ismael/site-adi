@@ -125,6 +125,26 @@
     background-color: #f7d0d0;
   }
 
+  /* Painel: dourado = ação principal; azul claro = demais ações; contorno vermelho = excluir e sair. */
+  .painel .btn-secondary {
+    color: #1f4e79;
+    background-color: #e8f1fa;
+    border: 1px solid #bfd5ea;
+  }
+
+  .painel .btn-secondary:hover {
+    background-color: #d8e8f7;
+  }
+
+  .painel .btn-danger {
+    background-color: var(--surface);
+    border: 1px solid #e9a8a8;
+  }
+
+  .painel .btn-danger:hover {
+    background-color: #fbe3e3;
+  }
+
   .card {
     background-color: var(--surface);
     border: 1px solid var(--line);
