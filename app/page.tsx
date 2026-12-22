@@ -2,6 +2,8 @@ import Link from "next/link";
 import { asset } from "@/lib/asset";
 import { ICONS } from "@/lib/menu";
 import { listPhotos } from "@/lib/photos";
+import AlbumGrid from "@/components/AlbumGrid";
+import albums from "@/lib/albums.json";
 import HeroSlideshow from "@/components/HeroSlideshow";
 import PhotoMarquee from "@/components/PhotoMarquee";
 import RevealOnScroll from "@/components/RevealOnScroll";
@@ -25,7 +27,7 @@ export default function HomePage() {
       <RevealOnScroll />
       <HeroSlideshow photos={photos} />
 
-      {/* Ordem (§3): hero → Venha nos visitar → Mural → Assista ao vivo → 4 cards → Momentos */}
+      {/* Ordem (§3): hero → Venha nos visitar → Mural → Assista ao vivo → 4 cards → Álbuns → Momentos */}
       <div id="conteudo" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-12">
         <section
           data-reveal
@@ -100,6 +102,8 @@ export default function HomePage() {
           ))}
         </section>
       </div>
+
+      <AlbumGrid albums={albums} />
 
       {photos.length > 0 && (
         <section className="pb-12 pt-12" aria-labelledby="momentos">

@@ -488,6 +488,33 @@
   }
 }
 
+.hero-pastor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0.5rem;
+  line-height: 1.35;
+  opacity: 0;
+  animation: word-in 0.8s ease-out 2.1s forwards;
+}
+.hero-pastor span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+.hero-pastor strong {
+  font-size: clamp(1.15rem, 3vw, 1.4rem);
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-pastor {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 /* Celular na horizontal: o hero cabe na primeira tela (100svh menos o cabeçalho de ~49 px) */
 @media (orientation: landscape) and (max-height: 500px) {
   .hero {
@@ -515,6 +542,18 @@
     margin-top: 0.25rem;
     font-size: clamp(0.8rem, 3.6vh, 1rem);
     line-height: 1.35;
+  }
+  .hero-pastor {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin-top: 0;
+  }
+  .hero-pastor span {
+    font-size: 0.65rem;
+  }
+  .hero-pastor strong {
+    font-size: 0.85rem;
   }
   .hero-dots {
     bottom: 0;
@@ -589,7 +628,7 @@
   box-shadow: 0 0 0 6px #dc9b1480;
   animation: menu-destaque 0.7s steps(1, end) infinite;
 }
-@media (min-width: 900px) {
+@media (min-width: 64rem) {
   .menu-destaque {
     outline-offset: 4px;
     box-shadow: 0 0 0 12px #dc9b1466;

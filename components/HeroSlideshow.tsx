@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asset } from "@/lib/asset";
+import { siteConfig } from "@/lib/site-config";
 import type { Photo } from "@/lib/photos";
 
 const INTERVAL = 6000;
@@ -69,6 +70,9 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
         <p className="hero-welcome">
           Nosso desejo é ser uma bênção em sua vida e na de sua família. Reunidos em 80 congregações pela região, sempre
           há um lugar perto de você para nos visitar. 🙏
+        </p>
+        <p className="hero-pastor">
+          <span>Pastor Presidente</span> <strong>{siteConfig.president}</strong>
         </p>
       </div>
 

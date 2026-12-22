@@ -150,8 +150,8 @@ export default function LoginForm() {
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0">
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
-          <span className="min-[900px]:hidden">Abrir o menu</span>
-          <span className="hidden min-[900px]:inline">Ver onde fica o menu</span>
+          <span className="lg:hidden">Abrir o menu</span>
+          <span className="hidden lg:inline">Ver onde fica o menu</span>
         </button>
       </div>
     </form>
