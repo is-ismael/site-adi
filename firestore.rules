@@ -44,7 +44,7 @@ service cloud.firestore {
 
     // Aviso do mural (RN16). endDate é texto AAAA-MM-DD (o limite de 90 dias é conferido na tela).
     function validNotice(d) {
-      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'eventIds', 'eventDate', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'eventIds', 'eventDate', 'icon', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt'])
         && d.keys().hasAll(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'updatedBy', 'updatedByName', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.text is string && d.text.size() <= 400
@@ -64,6 +64,7 @@ service cloud.firestore {
             && (d.imageUrl == '' || d.imageUrl.matches('^https://.+') || d.imageUrl.matches('^/avisos/.+'))))
         && (!('order' in d) || d.order is number)
         && (!('eventIds' in d) || (d.eventIds is list && d.eventIds.size() <= 10))
+        && (!('icon' in d) || d.icon in ['alfinete', 'calendario', 'megafone', 'estrela', 'coracao', 'atencao'])
         && (!('eventDate' in d) || (d.eventDate is string
             && (d.eventDate == '' || d.eventDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))))
         && d.updatedBy == request.auth.uid

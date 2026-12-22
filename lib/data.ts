@@ -241,6 +241,7 @@ function toNotice(id: string, x: DocumentData): Notice {
     imageUrl: x.imageUrl ?? "",
     eventIds: Array.isArray(x.eventIds) ? (x.eventIds as string[]) : [],
     eventDate: x.eventDate ?? "",
+    icon: x.icon ?? "alfinete",
     order: typeof x.order === "number" ? x.order : null,
     createdBy: x.createdBy ?? "",
     createdByName: x.createdByName ?? "",
@@ -312,6 +313,7 @@ export async function saveNotice(input: NoticeInput, profile: Profile, id?: stri
     imageUrl: (input.imageUrl ?? "").trim(),
     eventIds: input.eventIds.slice(0, 10),
     eventDate: input.eventDate,
+    icon: input.icon,
     ...noticeStamp(profile),
   };
   // Edição por updateDoc: createdBy/createdByName/createdAt ficam como estão.
@@ -354,6 +356,7 @@ export async function duplicateNotice(n: Notice, profile: Profile): Promise<void
       imageUrl: n.imageUrl,
       eventIds: n.eventIds,
       eventDate: n.eventDate,
+      icon: n.icon,
     },
     profile,
   );

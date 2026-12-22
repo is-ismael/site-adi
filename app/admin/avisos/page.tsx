@@ -19,7 +19,8 @@ import {
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { addDaysISO, formatDateBR, shortDateBR, todayISO } from "@/lib/dates";
 import { isAdmin } from "@/lib/permissions";
-import type { Department, EventDepartment, EventItem, Notice } from "@/lib/types";
+import type { Department, EventDepartment, EventItem, Notice, NoticeIconId } from "@/lib/types";
+import NoticeIconPicker from "@/components/NoticeIconPicker";
 
 type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado";
 
@@ -90,6 +91,7 @@ function Manager() {
   const [endDate, setEndDate] = useState(() => addDaysISO(todayISO(), 7));
   const [eventIds, setEventIds] = useState<string[]>([]);
   const [eventDate, setEventDate] = useState("");
+  const [icon, setIcon] = useState<NoticeIconId>("alfinete");
   const [eventos, setEventos] = useState<GrupoEvento[]>([]);
   const [pinned, setPinned] = useState(false);
   const [showPublished, setShowPublished] = useState(false);
@@ -123,6 +125,7 @@ function Manager() {
     setImageUrl("");
     setEventIds([]);
     setEventDate("");
+    setIcon("alfinete");
     setStartDate(todayISO());
     setEndDate(addDaysISO(todayISO(), 7));
     setPinned(false);
@@ -138,6 +141,7 @@ function Manager() {
     setLinkLabel(n.linkLabel);
     setImageUrl(n.imageUrl);
     setEventIds(n.eventIds);
+    setIcon(n.icon);
     setEventDate(n.eventDate);
     setStartDate(n.startDate || todayISO());
     setEndDate(n.endDate);
@@ -190,7 +194,7 @@ function Manager() {
     }
     setBusy(true);
     try {
-      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished, eventIds, eventDate }, profile, editId);
+      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished, eventIds, eventDate, icon }, profile, editId);
       setMsg(status === "draft" ? "Rascunho salvo." : startDate > today ? "Aviso agendado." : "Aviso publicado.");
       reset();
       await load();
@@ -295,6 +299,7 @@ function Manager() {
           <label htmlFor="av-titulo" className="font-semibold">Título</label>
           <input id="av-titulo" required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} className={input} />
         </div>
+        <NoticeIconPicker value={icon} onChange={setIcon} />
         <div className="flex flex-col gap-1">
           <label htmlFor="av-texto" className="font-semibold">Texto</label>
           <textarea

@@ -45,6 +45,8 @@ export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updated
 
 export type NoticeStatus = "draft" | "published" | "archived";
 
+export type NoticeIconId = "alfinete" | "calendario" | "megafone" | "estrela" | "coracao" | "atencao";
+
 export interface Notice {
   id: string;
   title: string;
@@ -60,6 +62,7 @@ export interface Notice {
   imageUrl: string; // "" ou https://… ou /avisos/… (RN16)
   eventIds: string[]; // eventos vinculados: o mural mostra só o aviso (RN16)
   eventDate: string; // "AAAA-MM-DD" ou "" (data à direita na lista do mural)
+  icon: NoticeIconId; // ícone na lista do mural (RN16)
   order: number | null; // menor = aparece antes; null em avisos antigos
   createdBy: string;
   createdByName: string;
