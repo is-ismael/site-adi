@@ -200,7 +200,7 @@ export default function CalendarView() {
   }, [events, filter]);
 
   const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
-  const pillBase = `relative inline-flex min-h-[31px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-[11px] text-[0.7rem] after:absolute after:inset-x-0 after:-inset-y-1.5 sm:min-h-11 sm:gap-2 sm:px-4 sm:text-base sm:after:hidden sm:paisagem:min-h-9 font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
+  const pillBase = `relative inline-flex min-h-[31px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[0.8rem] after:absolute after:inset-x-0 after:-inset-y-1.5 sm:min-h-11 sm:gap-2 sm:px-4 sm:text-base sm:after:hidden sm:paisagem:min-h-9 font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
   const stickyTop = offsets.hdr + offsets.bar;
 
   // Observa o mês atual abaixo das partes fixas (header + barra) para mudar o botão "Hoje".
@@ -250,7 +250,7 @@ export default function CalendarView() {
             role="group"
             aria-label="Departamento"
             ref={groupRef}
-            className={`flex min-w-0 flex-1 gap-2 overflow-x-auto py-1.5 sm:py-1 sm:paisagem:py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            className={`flex min-w-0 flex-1 gap-1 overflow-x-auto px-0.5 py-1.5 sm:gap-2 sm:px-0 sm:py-1 sm:paisagem:py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
               fade.l || fade.r ? "filter-fade" : ""
             } ${fade.l ? "fade-l" : ""} ${fade.r ? "fade-r" : ""}`}
           >
