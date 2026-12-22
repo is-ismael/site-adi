@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
@@ -35,7 +36,7 @@ function fmt(d: Date | null): string {
 }
 
 function Manager() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile } = useAuth();
   const master = isMaster(profile);
   const roles = invitableRoles(profile);
   const [items, setItems] = useState<Profile[]>([]);
@@ -55,7 +56,6 @@ function Manager() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const editingSelf = !!editUid && editUid === user?.uid;
 
   const load = useCallback(async () => {
     if (!profile) return;
@@ -111,7 +111,6 @@ function Manager() {
       setMsg("Usuário atualizado.");
       reset();
       await load();
-      if (editingSelf) await refreshProfile();
     } catch (e2) {
       setErr(friendlyError(e2));
     }
@@ -318,16 +317,15 @@ function Manager() {
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-email" className="font-semibold">E-mail</label>
-            <input id="us-email" type="email" disabled value={email} readOnly className={`${input} disabled:bg-gray-100`} />
+            <input id="us-email" type="email" disabled value={email} readOnly className={`${input}`} />
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-perfil" className="font-semibold">Perfil</label>
-            <select id="us-perfil" value={role} disabled={editingSelf} onChange={(e) => setRole(e.target.value as Role)} className={`${input} disabled:bg-gray-100`}>
-              {(editingSelf ? [role] : roles).map((r) => (
+            <select id="us-perfil" value={role} onChange={(e) => setRole(e.target.value as Role)} className={`${input} disabled:bg-gray-100`}>
+              {roles.map((r) => (
                 <option key={r} value={r}>{ROLE_LABEL[r]}</option>
               ))}
             </select>
-            {editingSelf && <p className="text-sm">Você pode mudar o seu nome, mas não o seu cargo.</p>}
           </div>
           {role === "leader" && (
             <div className="flex flex-col gap-1">
@@ -359,19 +357,20 @@ function Manager() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {canEditUser(profile, p) && (
+              {p.uid === user?.uid ? (
+                <p className="text-sm text-gray-600">
+                  Para mudar os seus dados, abra o <Link href="/admin/perfil" className="text-brand underline">Meu Perfil</Link>.
+                </p>
+              ) : canEditUser(profile, p) && (
                 <>
                   <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
-                  {p.uid !== user?.uid && (
-                    <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  {p.active ? (
+                    <button type="button" onClick={() => toggleActive(p)} className="btn-secondary">Desativar acesso</button>
+                  ) : (
+                    <button type="button" onClick={() => toggleActive(p)} className="btn-primary">Reativar</button>
                   )}
-                  {p.uid !== user?.uid &&
-                    (p.active ? (
-                      <button type="button" onClick={() => toggleActive(p)} className="btn-secondary">Desativar acesso</button>
-                    ) : (
-                      <button type="button" onClick={() => toggleActive(p)} className="btn-primary">Reativar</button>
-                    ))}
-                  {master && p.uid !== user?.uid && (
+                  {master && (
                     <button type="button" onClick={() => onExclude(p)} className="btn-danger">Excluir</button>
                   )}
                 </>

@@ -595,9 +595,9 @@ export async function updateUser(
   });
 }
 
-/** Cada pessoa muda o próprio apelido. */
-export async function updateMyNickname(uid: string, nickname: string): Promise<void> {
-  await updateDoc(doc(getDb(), "users", uid), { nickname: nickname.trim() });
+/** Cada pessoa muda o próprio apelido; Administrador e Master, também o nome (regra). */
+export async function updateMyData(uid: string, nickname: string, name?: string): Promise<void> {
+  await updateDoc(doc(getDb(), "users", uid), { nickname: nickname.trim(), ...(name === undefined ? {} : { name: name.trim() }) });
 }
 
 /** Master: tira o usuário das listas e do painel. O cadastro continua no banco. */

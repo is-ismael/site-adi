@@ -5,9 +5,9 @@ import Link from "next/link";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
 import PasswordInput from "@/components/PasswordInput";
-import { changeMyPassword, friendlyError, updateMyNickname } from "@/lib/data";
+import { changeMyPassword, friendlyError, updateMyData } from "@/lib/data";
 import { deptLabel } from "@/lib/departments";
-import { ROLE_LABEL } from "@/lib/permissions";
+import { ROLE_LABEL, isAdmin } from "@/lib/permissions";
 
 const input = "min-h-11 rounded-[10px] border border-line px-3";
 
@@ -23,6 +23,7 @@ function Status({ ok, error }: { ok: string; error: string }) {
 function Profile() {
   const { profile, refreshProfile } = useAuth();
   const [nickname, setNickname] = useState(profile?.nickname || profile?.name || "");
+  const [name, setName] = useState(profile?.name ?? "");
   const [nickMsg, setNickMsg] = useState({ ok: "", error: "" });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -31,17 +32,24 @@ function Profile() {
   const [busy, setBusy] = useState(false);
 
   if (!profile) return null;
+  const canRename = isAdmin(profile);
 
   async function saveNickname(e: FormEvent) {
     e.preventDefault();
     setNickMsg({ ok: "", error: "" });
     setBusy(true);
     try {
-      const igualAoNome = nickname.trim() === "" || nickname.trim() === profile!.name.trim();
-      await updateMyNickname(profile!.uid, igualAoNome ? "" : nickname);
-      if (igualAoNome) setNickname(profile!.name);
+      const nome = canRename ? name.trim() : profile!.name;
+      if (!nome) {
+        setNickMsg({ ok: "", error: "Informe o seu nome." });
+        setBusy(false);
+        return;
+      }
+      const igualAoNome = nickname.trim() === "" || nickname.trim() === nome;
+      await updateMyData(profile!.uid, igualAoNome ? "" : nickname, canRename ? nome : undefined);
+      if (igualAoNome) setNickname(nome);
       await refreshProfile();
-      setNickMsg({ ok: "Apelido salvo.", error: "" });
+      setNickMsg({ ok: "Dados salvos.", error: "" });
     } catch (err) {
       setNickMsg({ ok: "", error: friendlyError(err) });
     }
@@ -74,19 +82,32 @@ function Profile() {
       <h1 className="text-3xl font-bold">Meu Perfil</h1>
 
       <dl className="card grid gap-3 p-5 sm:grid-cols-2">
-        <div><dt className="text-sm font-bold">Nome</dt><dd>{profile.name}</dd></div>
+        {!canRename && <div><dt className="text-sm font-bold">Nome</dt><dd>{profile.name}</dd></div>}
         <div><dt className="text-sm font-bold">E-mail</dt><dd className="break-all">{profile.email}</dd></div>
         <div><dt className="text-sm font-bold">Cargo</dt><dd>{ROLE_LABEL[profile.role]}</dd></div>
         {profile.department && <div><dt className="text-sm font-bold">Departamento</dt><dd>{deptLabel(profile.department)}</dd></div>}
       </dl>
 
       <form onSubmit={saveNickname} className="card flex flex-col gap-2 p-5">
+        {canRename && (
+          <>
+            <label htmlFor="nome" className="text-xl font-bold">Nome</label>
+            <input
+              id="nome"
+              required
+              maxLength={80}
+              value={name}
+              onChange={(e) => { if (nickname === name) setNickname(e.target.value); setName(e.target.value); }}
+              className={input}
+            />
+          </>
+        )}
         <label htmlFor="apelido" className="text-xl font-bold">Apelido</label>
         <p id="apelido-ajuda" className="text-sm">
           É o que aparece quando você marca um pedido como lido, oculta ou cria algo. Começa igual ao seu nome; troque se quiser algo que identifique melhor você.
         </p>
         <input id="apelido" aria-describedby="apelido-ajuda" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} className={input} />
-        <button type="submit" disabled={busy} className="btn-primary self-start disabled:opacity-60">Salvar apelido</button>
+        <button type="submit" disabled={busy} className="btn-primary self-start disabled:opacity-60">Salvar</button>
         <Status {...nickMsg} />
       </form>
 
