@@ -1,4 +1,4 @@
-import PageIntro, { Icon } from "../../components/PageIntro";
+import PageIntro, { Icon, Verse } from "../../components/PageIntro";
 import PrayerForm from "../../components/PrayerForm";
 import { ICONS } from "../../lib/menu";
 
@@ -16,12 +16,18 @@ export default function PedidosPage() {
         bg="#EDE9FE"
         cor="#6D28D9"
         title="Pedido de Oração Anônimo"
-        text="Você não precisa carregar isso sozinho. Conte o que está no seu coração, do seu jeito: nós queremos orar com você."
-        verse="Lançando sobre ele toda a vossa ansiedade, porque ele tem cuidado de vós."
-        reference="1 Pedro 5:7"
       />
 
-      <section className="card mx-auto mt-8 max-w-2xl p-6">
+      <section className="card mx-auto mt-8 flex max-w-2xl flex-col gap-4 p-6">
+        <p className="text-center text-lg leading-relaxed">
+          Você não precisa carregar isso sozinho. Conte o que está no seu coração, do seu jeito: nós queremos orar com você.
+        </p>
+        <Verse
+          text="Lançando sobre ele toda a vossa ansiedade, porque ele tem cuidado de vós."
+          reference="1 Pedro 5:7"
+          bg="#EDE9FE"
+          cor="#6D28D9"
+        />
         <PrayerForm />
       </section>
 
