@@ -44,65 +44,89 @@ const projetos = [
 const arrow =
   "flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold leading-none text-navy shadow hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
 
-/** Carrossel de cards grandes: passa sozinho, aceita o dedo, as setas e as bolinhas. */
+// Duas voltas seguidas: depois do último card aparece o começo do primeiro, sem rebobinar.
+const slides = [...projetos, ...projetos];
+
+/** Carrossel de cards grandes: passa sozinho, mostra o começo do próximo e aceita o dedo, as setas e as bolinhas. */
 export default function ProjectCarousel() {
   const track = useRef<HTMLUListElement>(null);
+  const nextAt = useRef(0); // quando pode passar de novo
   const [index, setIndex] = useState(0);
-  const [hover, setHover] = useState(false);
-  const [stopped, setStopped] = useState(false); // depois que a pessoa mexe, não passa mais sozinho
-  const [visible, setVisible] = useState(false);
 
-  function goTo(i: number) {
-    const el = track.current;
-    if (!el) return;
-    const n = (i + projetos.length) % projetos.length;
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: n * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
-    setIndex(n);
+  function wait(ms: number) {
+    nextAt.current = Math.max(nextAt.current, Date.now() + ms);
   }
 
-  function pick(i: number) {
-    setStopped(true);
-    goTo(i);
+  /** Distância entre o começo de um card e o do seguinte. */
+  function step(el: HTMLUListElement) {
+    return (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
+  }
+
+  /** Leva ao card `target(atual)`. Na segunda volta, salta antes (sem se ver) para o mesmo ponto da primeira. */
+  function go(target: (current: number) => number) {
+    const el = track.current;
+    if (!el) return;
+    const size = step(el);
+    const total = projetos.length;
+    let current = Math.round(el.scrollLeft / size);
+    if (current >= total) {
+      current -= total;
+      el.scrollLeft -= total * size;
+    }
+    let to = target(current);
+    if (to < 0) {
+      to += total;
+      el.scrollLeft += total * size;
+    }
+    el.scrollTo({ left: to * size, behavior: "smooth" });
+  }
+
+  function pick(target: (current: number) => number) {
+    wait(10000);
+    go(target);
   }
 
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.4 });
+    let visible = false;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting;
+        if (visible) wait(INTERVAL);
+      },
+      { threshold: 0.4 },
+    );
     io.observe(el);
-    return () => io.disconnect();
+    const id = window.setInterval(() => {
+      if (!visible || document.hidden || Date.now() < nextAt.current) return;
+      nextAt.current = Date.now() + INTERVAL;
+      go((i) => i + 1);
+    }, 500);
+    return () => {
+      io.disconnect();
+      window.clearInterval(id);
+    };
   }, []);
 
-  useEffect(() => {
-    if (!visible || hover || stopped || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setTimeout(() => {
-      if (!document.hidden) goTo(index + 1);
-    }, INTERVAL);
-    return () => window.clearTimeout(id);
-  }, [visible, hover, stopped, index]);
-
   return (
-    <div
-      role="group"
-      aria-roledescription="carrossel"
-      aria-label="Nossos projetos"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setHover(true)}
-      onBlur={() => setHover(false)}
-    >
+    <div role="group" aria-roledescription="carrossel" aria-label="Nossos projetos" onFocus={() => wait(10000)}>
       <ul
         ref={track}
-        onPointerDown={() => setStopped(true)}
+        onPointerDown={() => wait(10000)}
         onScroll={(e) => {
-          const el = e.currentTarget;
-          if (stopped && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+          wait(5000);
+          setIndex(Math.round(e.currentTarget.scrollLeft / step(e.currentTarget)) % projetos.length);
         }}
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none]"
       >
-        {projetos.map((p, i) => (
-          <li key={p.title} aria-label={`${i + 1} de ${projetos.length}`} className="w-full shrink-0 snap-center px-0.5 pb-3">
+        {slides.map((p, i) => (
+          <li
+            key={i}
+            aria-hidden={i >= projetos.length}
+            aria-label={`${(i % projetos.length) + 1} de ${projetos.length}`}
+            className="w-[85%] shrink-0 snap-start pb-3 md:w-[80%]"
+          >
             <article className="card grid h-full overflow-hidden shadow-none md:grid-cols-[3fr_2fr]">
               <img src={asset(p.img)} alt="" loading="lazy" className="aspect-[16/10] h-full w-full object-cover" />
               <div className="flex flex-col items-center justify-center gap-3 p-6 text-center md:p-8">
@@ -119,20 +143,20 @@ export default function ProjectCarousel() {
         ))}
       </ul>
       <div className="mt-1 flex items-center justify-center gap-2">
-        <button type="button" aria-label="Projeto anterior" onClick={() => pick(index - 1)} className={arrow}>‹</button>
+        <button type="button" aria-label="Projeto anterior" onClick={() => pick((i) => i - 1)} className={arrow}>‹</button>
         {projetos.map((p, i) => (
           <button
             key={p.title}
             type="button"
             aria-label={`Ver ${p.title}`}
             aria-current={i === index}
-            onClick={() => pick(i)}
+            onClick={() => pick(() => i)}
             className="flex h-11 w-7 items-center justify-center focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <span className={`h-2.5 rounded-full transition-all ${i === index ? "w-6 bg-gold" : "w-2.5 bg-line"}`} />
           </button>
         ))}
-        <button type="button" aria-label="Próximo projeto" onClick={() => pick(index + 1)} className={arrow}>›</button>
+        <button type="button" aria-label="Próximo projeto" onClick={() => pick((i) => i + 1)} className={arrow}>›</button>
       </div>
     </div>
   );
