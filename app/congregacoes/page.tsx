@@ -146,7 +146,7 @@ function Conteudo() {
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="font-title text-3xl font-bold md:text-4xl">Congregações</h1>
       <p className="mt-2 text-base">
-        Encontre a congregação mais perto de você, com endereço, pastor local e horários de culto.
+        Encontre a congregação mais perto de você, com endereço e horários de culto.
       </p>
 
       {erro ? (

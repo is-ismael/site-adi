@@ -42,6 +42,7 @@ export default function PrayerForm() {
         <textarea
           id="pedido-texto"
           rows={6}
+          placeholder="Ex.: Peço oração pela saúde da minha família..."
           maxLength={2000}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
