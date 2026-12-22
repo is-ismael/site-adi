@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
+import { scrollToId } from "@/lib/scroll";
 import { asset } from "@/lib/asset";
 import {
   archiveNotice,
@@ -86,6 +87,7 @@ function Manager() {
   const admin = isEditor(profile); // escolhe o departamento (inclusive Geral) e ordena
   const [items, setItems] = useState<Notice[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
+  const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [department, setDepartment] = useState<Department | "">(admin ? "" : (profile?.department ?? ""));
@@ -120,6 +122,7 @@ function Manager() {
   }, [load]);
 
   function reset() {
+    setFormOpen(false);
     setEditId(undefined);
     setTitle("");
     setText("");
@@ -137,6 +140,7 @@ function Manager() {
   }
 
   function startEdit(n: Notice) {
+    scrollToId("area-form");
     setEditId(n.id);
     setTitle(n.title);
     setText(n.text);
@@ -201,6 +205,7 @@ function Manager() {
       await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished, eventIds, eventDate, icon }, profile, editId);
       setMsg(status === "draft" ? "Rascunho salvo." : startDate > today ? "Aviso agendado." : "Aviso publicado.");
       reset();
+      scrollToId("area-form");
       await load();
     } catch (e2) {
       setErr(friendlyError(e2));
@@ -288,7 +293,11 @@ function Manager() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="text-3xl font-bold">Avisos</h1>
-      <form onSubmit={onSubmit} className="card mt-6 flex flex-col gap-4 p-5">
+      <div id="area-form" className="mt-6 scroll-mt-20">
+        {!formOpen && !editId ? (
+          <button type="button" onClick={() => { setFormOpen(true); setMsg(""); setErr(""); }} className="btn-primary">+ Adicionar aviso</button>
+        ) : (
+      <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">{editId ? "Editar aviso" : "Novo aviso"}</h2>
         <div className="flex flex-col gap-1">
           <label htmlFor="av-titulo" className="font-semibold">Título</label>
@@ -390,11 +399,11 @@ function Manager() {
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {busy ? "Salvando..." : "Publicar"}
           </button>
-          {editId && (
-            <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
-          )}
+          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
         </div>
       </form>
+        )}
+      </div>
       {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
       {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
       <div className="mt-6 flex flex-col gap-1">

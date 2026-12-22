@@ -22,8 +22,10 @@ function Status({ ok, error }: { ok: string; error: string }) {
 
 function Profile() {
   const { profile, refreshProfile } = useAuth();
-  const [nickname, setNickname] = useState(profile?.nickname || profile?.name || "");
-  const [name, setName] = useState(profile?.name ?? "");
+  const [nickname, setNickname] = useState("");
+  const [name, setName] = useState("");
+  const [editData, setEditData] = useState(false);
+  const [editPass, setEditPass] = useState(false);
   const [nickMsg, setNickMsg] = useState({ ok: "", error: "" });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -33,6 +35,21 @@ function Profile() {
 
   if (!profile) return null;
   const canRename = isAdmin(profile);
+
+  function openData() {
+    setName(profile!.name);
+    setNickname(profile!.nickname || profile!.name);
+    setNickMsg({ ok: "", error: "" });
+    setEditData(true);
+  }
+
+  function closePass() {
+    setEditPass(false);
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    setPassMsg({ ok: "", error: "" });
+  }
 
   async function saveNickname(e: FormEvent) {
     e.preventDefault();
@@ -47,8 +64,8 @@ function Profile() {
       }
       const igualAoNome = nickname.trim() === "" || nickname.trim() === nome;
       await updateMyData(profile!.uid, igualAoNome ? "" : nickname, canRename ? nome : undefined);
-      if (igualAoNome) setNickname(nome);
       await refreshProfile();
+      setEditData(false);
       setNickMsg({ ok: "Dados salvos.", error: "" });
     } catch (err) {
       setNickMsg({ ok: "", error: friendlyError(err) });
@@ -66,9 +83,7 @@ function Profile() {
     setBusy(true);
     try {
       await changeMyPassword(current, next);
-      setCurrent("");
-      setNext("");
-      setConfirm("");
+      closePass();
       setPassMsg({ ok: "Senha alterada. Use a nova no próximo acesso.", error: "" });
     } catch (err) {
       setPassMsg({ ok: "", error: friendlyError(err) });
@@ -82,12 +97,31 @@ function Profile() {
       <h1 className="text-3xl font-bold">Meu Perfil</h1>
 
       <dl className="card grid gap-3 p-5 sm:grid-cols-2">
-        {!canRename && <div><dt className="text-sm font-bold">Nome</dt><dd>{profile.name}</dd></div>}
+        <div><dt className="text-sm font-bold">Nome</dt><dd>{profile.name}</dd></div>
+        <div><dt className="text-sm font-bold">Apelido</dt><dd>{profile.nickname || profile.name}</dd></div>
         <div><dt className="text-sm font-bold">E-mail</dt><dd className="break-all">{profile.email}</dd></div>
         <div><dt className="text-sm font-bold">Cargo</dt><dd>{ROLE_LABEL[profile.role]}</dd></div>
         {profile.department && <div><dt className="text-sm font-bold">Departamento</dt><dd>{deptLabel(profile.department)}</dd></div>}
       </dl>
 
+      {nickMsg.ok && <Status {...nickMsg} />}
+      {passMsg.ok && <Status {...passMsg} />}
+      {(!editData || !editPass) && (
+        <div className="flex flex-wrap gap-3">
+          {!editData && (
+            <button type="button" onClick={openData} className="btn-secondary">
+              {canRename ? "Editar nome e apelido" : "Editar apelido"}
+            </button>
+          )}
+          {!editPass && (
+            <button type="button" onClick={() => { setPassMsg({ ok: "", error: "" }); setEditPass(true); }} className="btn-secondary">
+              Trocar senha
+            </button>
+          )}
+        </div>
+      )}
+
+      {editData && (
       <form onSubmit={saveNickname} className="card flex flex-col gap-2 p-5">
         {canRename && (
           <>
@@ -107,19 +141,28 @@ function Profile() {
           É o que aparece quando você marca um pedido como lido, oculta ou cria algo. Começa igual ao seu nome; troque se quiser algo que identifique melhor você.
         </p>
         <input id="apelido" aria-describedby="apelido-ajuda" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} className={input} />
-        <button type="submit" disabled={busy} className="btn-primary self-start disabled:opacity-60">Salvar</button>
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Salvar</button>
+          <button type="button" onClick={() => { setEditData(false); setNickMsg({ ok: "", error: "" }); }} className="btn-secondary">Cancelar</button>
+        </div>
         <Status {...nickMsg} />
       </form>
+      )}
 
+      {editPass && (
       <form onSubmit={savePassword} className="card flex flex-col gap-3 p-5">
         <h2 className="text-xl font-bold">Trocar senha</h2>
         <PasswordInput id="senha-atual" label="Senha atual" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         <PasswordInput id="senha-nova" label="Nova senha (mínimo 8 caracteres)" required minLength={8} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         <PasswordInput id="senha-confirma" label="Confirmar a nova senha" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        <button type="submit" disabled={busy} className="btn-primary self-start disabled:opacity-60">Trocar senha</button>
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Trocar senha</button>
+          <button type="button" onClick={closePass} className="btn-secondary">Cancelar</button>
+        </div>
         <Status {...passMsg} />
         <p className="text-sm">Não lembra a senha atual? Saia e use &quot;Esqueci minha senha&quot; na tela de login.</p>
       </form>
+      )}
     </div>
   );
 }

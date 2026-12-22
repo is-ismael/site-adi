@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
+import { scrollToId } from "@/lib/scroll";
 import {
   createInvite,
   excludeUser,
@@ -43,6 +44,7 @@ function Manager() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [helps, setHelps] = useState<PasswordHelp[]>([]);
   const [editUid, setEditUid] = useState<string | undefined>();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
@@ -84,6 +86,7 @@ function Manager() {
   }
 
   function startEdit(p: Profile) {
+    scrollToId("editar-usuario");
     setEditUid(p.uid);
     setName(p.name);
     setNickname(p.nickname || p.name);
@@ -110,6 +113,7 @@ function Manager() {
       await updateUser(editUid, { name, nickname: nickname.trim() === name.trim() ? "" : nickname, role, department: dept, active: current?.active ?? true });
       setMsg("Usuário atualizado.");
       reset();
+      scrollToId("topo");
       await load();
     } catch (e2) {
       setErr(friendlyError(e2));
@@ -216,10 +220,13 @@ function Manager() {
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
-      <h1 className="text-3xl font-bold">Usuários</h1>
+      <h1 id="topo" className="scroll-mt-20 text-3xl font-bold">Usuários</h1>
       {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
       {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
 
+      {!inviteOpen ? (
+        <button type="button" onClick={() => { setInviteOpen(true); setMsg(""); setErr(""); }} className="btn-primary mt-6">+ Convidar usuário</button>
+      ) : (
       <form onSubmit={onInvite} className="card mt-6 flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">Gerar link de cadastro</h2>
         <div className="flex flex-col gap-1">
@@ -249,8 +256,9 @@ function Manager() {
             <option value={7}>7 dias</option>
           </select>
         </div>
-        <div>
+        <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Gerar link</button>
+          <button type="button" onClick={() => { setInviteOpen(false); setNewLink(""); }} className="btn-secondary">Fechar</button>
         </div>
         {newLink && (
           <div className="flex flex-col gap-2">
@@ -262,6 +270,7 @@ function Manager() {
           </div>
         )}
       </form>
+      )}
 
       <h2 className="mt-8 text-xl font-bold">Convites pendentes</h2>
       <ul className="mt-3 flex flex-col gap-3">
@@ -304,7 +313,7 @@ function Manager() {
 
       <h2 className="mt-8 text-xl font-bold">Usuários cadastrados</h2>
       {editUid && (
-        <form onSubmit={onSubmit} className="card mt-3 flex flex-col gap-4 p-5">
+        <form id="editar-usuario" onSubmit={onSubmit} className="card mt-3 flex scroll-mt-20 flex-col gap-4 p-5">
           <h3 className="text-lg font-bold">Editar usuário</h3>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-nome" className="font-semibold">Nome</label>

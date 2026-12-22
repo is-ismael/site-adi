@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { scrollToId } from "@/lib/scroll";
 import StateActions, { HiddenBadge, STATE_MSG } from "@/components/StateActions";
 import { friendlyError, listAlbums, reorderAlbums, saveAlbum, setItemState } from "@/lib/data";
 import { formatDateBR } from "@/lib/dates";
@@ -20,6 +21,7 @@ export default function AlbumManager() {
   const { user, profile } = useAuth();
   const [items, setItems] = useState<Album[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
+  const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [msg, setMsg] = useState("");
@@ -40,6 +42,7 @@ export default function AlbumManager() {
   }, [load]);
 
   function reset() {
+    setFormOpen(false);
     setEditId(undefined);
     setTitle("");
     setUrl("");
@@ -83,6 +86,7 @@ export default function AlbumManager() {
     run(async () => {
       await saveAlbum({ title, url: link, order }, profile, editId);
       reset();
+      scrollToId("area-form");
     }, "Álbum salvo.");
   }
 
@@ -102,7 +106,11 @@ export default function AlbumManager() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="text-3xl font-bold">Álbuns de fotos</h1>
-      <form onSubmit={onSubmit} noValidate className="card mt-6 flex flex-col gap-4 p-5">
+      <div id="area-form" className="mt-6 scroll-mt-20">
+        {!formOpen && !editId ? (
+          <button type="button" onClick={() => { setFormOpen(true); setMsg(""); setErr(""); }} className="btn-primary">+ Adicionar álbum</button>
+        ) : (
+      <form onSubmit={onSubmit} noValidate className="card flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">{editId ? "Editar álbum" : "Novo álbum"}</h2>
         <div className="flex flex-col gap-1">
           <label htmlFor="al-nome" className="font-semibold">Nome do álbum</label>
@@ -116,10 +124,12 @@ export default function AlbumManager() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">{editId ? "Salvar alterações" : "Adicionar álbum"}</button>
-          {editId && <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>}
+          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">{editId ? "Salvar alterações" : "Salvar álbum"}</button>
+          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
         </div>
       </form>
+        )}
+      </div>
       {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
       {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
       <ul className="mt-6 flex flex-col gap-3">
@@ -136,7 +146,7 @@ export default function AlbumManager() {
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Subir ${a.title}`} className="btn-secondary disabled:opacity-40">↑</button>
               <button type="button" onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} aria-label={`Descer ${a.title}`} className="btn-secondary disabled:opacity-40">↓</button>
-              <button type="button" onClick={() => { setEditId(a.id); setTitle(a.title); setUrl(a.url); setMsg(""); setErr(""); }} className="btn-secondary">Editar</button>
+              <button type="button" onClick={() => { scrollToId("area-form"); setEditId(a.id); setTitle(a.title); setUrl(a.url); setMsg(""); setErr(""); }} className="btn-secondary">Editar</button>
               <StateActions
                 state={a.state}
                 name={`o álbum "${a.title}"`}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
+import { scrollToId } from "@/lib/scroll";
 import LocationPicker from "@/components/LocationPicker";
 import { friendlyError, geocodeAddress, listCongregations, setItemState, saveCongregation } from "@/lib/data";
 import StateActions, { HiddenBadge, STATE_MSG } from "@/components/StateActions";
@@ -14,6 +15,7 @@ function Manager() {
   const { user, profile } = useAuth();
   const [items, setItems] = useState<Congregation[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
+  const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [pastorName, setPastorName] = useState("");
@@ -40,6 +42,7 @@ function Manager() {
   }, [load]);
 
   function reset() {
+    setFormOpen(false);
     setEditId(undefined);
     setName("");
     setLocation("");
@@ -51,6 +54,7 @@ function Manager() {
   }
 
   function startEdit(c: Congregation) {
+    scrollToId("area-form");
     setEditId(c.id);
     setName(c.name);
     setLocation(c.location);
@@ -103,6 +107,7 @@ function Manager() {
       await saveCongregation({ name, location, pastorName, lat, lng, services }, user.uid, editId);
       setMsg(editId ? "Congregação atualizada." : "Congregação cadastrada.");
       reset();
+      scrollToId("area-form");
       await load();
     } catch (e2) {
       setErr(friendlyError(e2));
@@ -127,7 +132,11 @@ function Manager() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-10">
       <h1 className="text-3xl font-bold">Congregações</h1>
-      <form onSubmit={onSubmit} className="card mt-6 flex flex-col gap-4 p-5">
+      <div id="area-form" className="mt-6 scroll-mt-20">
+        {!formOpen && !editId ? (
+          <button type="button" onClick={() => { setFormOpen(true); setMsg(""); setErr(""); }} className="btn-primary">+ Adicionar congregação</button>
+        ) : (
+      <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">{editId ? "Editar congregação" : "Nova congregação"}</h2>
         <div className="flex flex-col gap-1">
           <label htmlFor="cg-nome" className="font-semibold">Nome</label>
@@ -218,11 +227,11 @@ function Manager() {
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {editId ? "Salvar alterações" : "Cadastrar"}
           </button>
-          {editId && (
-            <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
-          )}
+          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
         </div>
       </form>
+        )}
+      </div>
       {msg && <p role="status" className="mt-4 font-semibold text-green-700">{msg}</p>}
       {err && <p role="alert" className="mt-4 font-semibold text-red-700">{err}</p>}
       <ul className="mt-6 flex flex-col gap-3">
