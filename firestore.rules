@@ -109,6 +109,33 @@ service cloud.firestore {
         && getAfter(path).data.usedBy == uid;
     }
 
+    // Resumo do ano: o calendário lê um documento só, em vez de um por evento.
+    // Cada gravação mexe em um evento e a entrada tem de ser cópia do que ficou em events,
+    // então quem pode mudar o evento continua sendo decidido pelas regras de events.
+    function summaryShape() {
+      return request.resource.data.keys().hasOnly(['events', 'last']) && request.resource.data.last is string;
+    }
+    function mirrorsEvent(year) {
+      let d = request.resource.data;
+      let path = /databases/$(database)/documents/events/$(d.last);
+      return d.last in d.get('events', {})
+        ? existsAfter(path)
+          && getAfter(path).data.date[0:4] == year
+          && getAfter(path).data.diff(d.events[d.last]).affectedKeys().hasOnly(['updatedBy', 'updatedAt'])
+        : !existsAfter(path) || getAfter(path).data.date[0:4] != year;
+    }
+
+    match /calendar/{year} {
+      allow read: if true;
+      allow create: if hasProfile() && summaryShape()
+        && request.resource.data.get('events', {}).keys().hasOnly([request.resource.data.last])
+        && mirrorsEvent(year);
+      allow update: if hasProfile() && summaryShape()
+        && request.resource.data.get('events', {}).diff(resource.data.get('events', {}))
+          .affectedKeys().hasOnly([request.resource.data.last])
+        && mirrorsEvent(year);
+    }
+
     match /events/{id} {
       allow read: if true;
       allow create: if validEvent(request.resource.data) && canManage(request.resource.data.department);

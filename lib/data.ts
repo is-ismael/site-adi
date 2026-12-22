@@ -13,7 +13,9 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
+  FieldPath,
   getDoc,
   getDocs,
   increment,
@@ -26,6 +28,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type WriteBatch,
 } from "firebase/firestore";
 import { getAuthClient, getDb } from "./firebase";
 import type {
@@ -111,21 +114,40 @@ function toEvent(id: string, x: DocumentData): EventItem {
   };
 }
 
+/** Ano inteiro com uma leitura: calendar/{ano} guarda uma cópia dos eventos daquele ano. */
 export async function listEventsByYear(year: number): Promise<EventItem[]> {
-  const q = query(
-    collection(getDb(), "events"),
-    where("date", ">=", `${year}-01-01`),
-    where("date", "<=", `${year}-12-31`),
-    orderBy("date"),
-  );
-  const snap = await getDocs(q);
-  const items = snap.docs.map((d) => toEvent(d.id, d.data()));
+  const summary = await getDoc(doc(getDb(), "calendar", String(year)));
+  let items: EventItem[];
+  if (summary.exists()) {
+    const events = (summary.data().events ?? {}) as Record<string, DocumentData>;
+    items = Object.entries(events).map(([id, x]) => toEvent(id, x));
+  } else {
+    // Ano ainda sem resumo: lê os eventos um a um.
+    const q = query(
+      collection(getDb(), "events"),
+      where("date", ">=", `${year}-01-01`),
+      where("date", "<=", `${year}-12-31`),
+      orderBy("date"),
+    );
+    items = (await getDocs(q)).docs.map((d) => toEvent(d.id, d.data()));
+  }
   // Ordena por data e horário no cliente (evita índice composto).
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
+/** Tira o evento do resumo do ano (excluído ou mudou de ano). */
+function removeFromSummary(batch: WriteBatch, year: string, id: string): void {
+  batch.set(doc(getDb(), "calendar", year), { events: { [id]: deleteField() }, last: id }, { merge: true });
+}
+
+/** Ano em que o evento está gravado hoje, ou "" se ele não existe. */
+async function savedYear(id: string): Promise<string> {
+  const snap = await getDoc(doc(getDb(), "events", id));
+  return snap.exists() ? String(snap.data().date).slice(0, 4) : "";
+}
+
 export async function saveEvent(input: EventInput, uid: string, id?: string): Promise<void> {
-  const data = {
+  const fields = {
     title: input.title.trim(),
     department: input.department,
     date: input.date,
@@ -135,15 +157,28 @@ export async function saveEvent(input: EventInput, uid: string, id?: string): Pr
     // Gravados só quando verdadeiros.
     ...(input.live ? { live: true } : {}),
     ...(input.sede && input.department !== "SEDE" ? { sede: true } : {}),
-    updatedBy: uid,
-    updatedAt: serverTimestamp(),
   };
-  if (id) await setDoc(doc(getDb(), "events", id), data);
-  else await addDoc(collection(getDb(), "events"), data);
+  const ref = id ? doc(getDb(), "events", id) : doc(collection(getDb(), "events"));
+  const before = id ? await savedYear(id) : "";
+  const year = fields.date.slice(0, 4);
+  // O evento e o resumo do ano vão no mesmo lote (as regras exigem que sejam iguais).
+  const batch = writeBatch(getDb());
+  batch.set(ref, { ...fields, updatedBy: uid, updatedAt: serverTimestamp() });
+  batch.set(
+    doc(getDb(), "calendar", year),
+    { events: { [ref.id]: fields }, last: ref.id },
+    { mergeFields: [new FieldPath("events", ref.id), "last"] },
+  );
+  if (before && before !== year) removeFromSummary(batch, before, ref.id);
+  await batch.commit();
 }
 
 export async function deleteEvent(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "events", id));
+  const year = await savedYear(id);
+  const batch = writeBatch(getDb());
+  batch.delete(doc(getDb(), "events", id));
+  if (year) removeFromSummary(batch, year, id);
+  await batch.commit();
 }
 
 /** Eventos de hoje até hoje + days − 1, por data e horário (mural, §3). */
