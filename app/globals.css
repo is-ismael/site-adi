@@ -356,39 +356,6 @@
   box-shadow: 0 14px 34px #11283833, 0 0 0 3px #dc9b1440, 0 0 28px #dc9b1459;
 }
 
-/* Faixa de fotos */
-.marquee {
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 40s linear infinite;
-}
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
-}
-.marquee-set {
-  display: flex;
-  gap: 1rem;
-  padding-right: 1rem;
-}
-.marquee-img {
-  height: 200px;
-  width: auto;
-  max-width: none;
-  flex: none;
-  border-radius: 12px;
-  object-fit: cover;
-  box-shadow: var(--shadow);
-}
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hero-slide.is-active .kb-a,
   .hero-slide.is-active .kb-b {
@@ -407,17 +374,6 @@
     opacity: 1;
     transform: none;
     transition: none;
-  }
-  .marquee {
-    overflow-x: auto;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .marquee-track {
-    animation: none;
-  }
-  .marquee-set[aria-hidden="true"] {
-    display: none;
   }
 }
 
