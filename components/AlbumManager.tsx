@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { deleteAlbum, friendlyError, listAlbums, reorderAlbums, saveAlbum } from "@/lib/data";
+import StateActions, { HiddenBadge, STATE_MSG } from "@/components/StateActions";
+import { friendlyError, listAlbums, reorderAlbums, saveAlbum, setItemState } from "@/lib/data";
+import { formatDateBR } from "@/lib/dates";
 import published from "@/lib/albums.json";
 import type { Album } from "@/lib/types";
 
@@ -15,7 +17,7 @@ function photoCount(url: string): number {
 }
 
 export default function AlbumManager() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [items, setItems] = useState<Album[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
   const [title, setTitle] = useState("");
@@ -26,7 +28,7 @@ export default function AlbumManager() {
 
   const load = useCallback(async () => {
     try {
-      setItems(await listAlbums());
+      setItems(await listAlbums(true));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -59,7 +61,7 @@ export default function AlbumManager() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!user) {
+    if (!user || !profile) {
       setErr("Seu acesso expirou. Entre novamente para salvar.");
       return;
     }
@@ -79,7 +81,7 @@ export default function AlbumManager() {
     // Álbum novo entra no começo da lista; editar mantém a posição.
     const order = items.find((a) => a.id === editId)?.order ?? (items.length ? items[0].order - 1 : 0);
     run(async () => {
-      await saveAlbum({ title, url: link, order }, user.uid, editId);
+      await saveAlbum({ title, url: link, order }, profile, editId);
       reset();
     }, "Álbum salvo.");
   }
@@ -91,9 +93,10 @@ export default function AlbumManager() {
     run(() => reorderAlbums(next.map((a, n) => ({ id: a.id, order: n })), user.uid), "Ordem atualizada.");
   }
 
-  function remove(a: Album) {
-    if (!window.confirm(`Tirar o álbum "${a.title}" do site? As fotos continuam no Google Fotos.`)) return;
-    run(() => deleteAlbum(a.id), "Álbum retirado do site.");
+  function createdText(a: Album): string {
+    const d = a.createdAt;
+    const when = d ? ` em ${formatDateBR(new Intl.DateTimeFormat("en-CA").format(d))}` : "";
+    return `Criado por ${a.createdByName || "—"}${when}`;
   }
 
   return (
@@ -123,17 +126,23 @@ export default function AlbumManager() {
         {items.map((a, i) => (
           <li key={a.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
-              <p className="font-bold">{a.title}</p>
+              <p className="flex flex-wrap items-center gap-2 font-bold">{a.title} <HiddenBadge state={a.state} by={a.stateByName} /></p>
+              <p className="text-sm">{createdText(a)}</p>
               <a href={a.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm underline">{a.url}</a>
               <p className="text-sm">
-                {photoCount(a.url) ? `${photoCount(a.url)} fotos passando no site.` : "O cartão já aparece no site; as fotos entram na próxima atualização do site."}
+                {a.state === "hidden" ? "Não aparece no site." : photoCount(a.url) ? `${photoCount(a.url)} fotos passando no site.` : "O cartão já aparece no site; as fotos entram na próxima atualização do site."}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Subir ${a.title}`} className="btn-secondary disabled:opacity-40">↑</button>
               <button type="button" onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} aria-label={`Descer ${a.title}`} className="btn-secondary disabled:opacity-40">↓</button>
               <button type="button" onClick={() => { setEditId(a.id); setTitle(a.title); setUrl(a.url); setMsg(""); setErr(""); }} className="btn-secondary">Editar</button>
-              <button type="button" onClick={() => remove(a)} disabled={busy} className="btn-danger">Excluir</button>
+              <StateActions
+                state={a.state}
+                name={`o álbum "${a.title}"`}
+                disabled={busy}
+                onChange={(s) => profile && run(() => setItemState("albums", a.id, s, profile), STATE_MSG[s])}
+              />
             </div>
           </li>
         ))}

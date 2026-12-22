@@ -5,17 +5,44 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasProfile() { return signedIn() && request.auth.token.email_verified == true && exists(profilePath()) && get(profilePath()).data.active == true; }
-    function isAdmin() { return hasProfile() && get(profilePath()).data.role == 'admin'; }
+    function myRole() { return get(profilePath()).data.role; }
+    // Apelido, se houver; senão o nome. É o que fica nos registros.
+    function myName() {
+      let p = get(profilePath()).data;
+      return p.get('nickname', '') != '' ? p.nickname : p.name;
+    }
+    function isMaster() { return hasProfile() && myRole() == 'master'; }
+    function isAdmin() { return hasProfile() && myRole() in ['master', 'admin']; }
+    // Conteúdo (eventos, avisos, álbuns): Master, Administrador e Mídia.
+    function isEditor() { return hasProfile() && myRole() in ['master', 'admin', 'media']; }
     function isLeaderOf(dept) {
       return hasProfile() && get(profilePath()).data.role == 'leader'
         && get(profilePath()).data.department == dept;
     }
-    function canManage(dept) { return isAdmin() || isLeaderOf(dept); }
+    function canManage(dept) { return isEditor() || isLeaderOf(dept); }
+
+    // Nada é apagado: nenhuma coleção permite delete.
+    // state: '' visível · 'hidden' oculto (pode voltar) · 'deleted' excluído (some para todos; só o Master marca).
+    function stateOf(d) { return d.get('state', ''); }
+    function stateChangeOk() {
+      let before = stateOf(resource.data);
+      let after = stateOf(request.resource.data);
+      return before != 'deleted'
+        && (after == before
+          ? request.resource.data.get('stateByName', '') == resource.data.get('stateByName', '')
+            && request.resource.data.get('stateAt', null) == resource.data.get('stateAt', null)
+          : (after in ['', 'hidden'] || (after == 'deleted' && isMaster()))
+            && request.resource.data.stateByName == myName()
+            && request.resource.data.stateAt == request.time);
+    }
+    function onlyState() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'stateByName', 'stateAt']) && stateChangeOk();
+    }
 
     function isDept(d) { return d in ['UFADI', 'UVADI', 'UMADI', 'UCADI', 'GERAL', 'LOCAL']; }
 
     function validEvent(d) {
-      return d.keys().hasOnly(['title', 'department', 'date', 'time', 'location', 'description', 'live', 'sede', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'department', 'date', 'time', 'location', 'description', 'live', 'sede', 'updatedBy', 'updatedAt', 'state', 'stateByName', 'stateAt'])
         && d.keys().hasAll(['title', 'department', 'date', 'time', 'location', 'updatedBy', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.department is string && (isDept(d.department) || d.department == 'SEDE')
@@ -30,7 +57,7 @@ service cloud.firestore {
     }
 
     function validCongregation(d) {
-      return d.keys().hasOnly(['name', 'location', 'pastorName', 'lat', 'lng', 'services', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'location', 'pastorName', 'lat', 'lng', 'services', 'updatedBy', 'updatedAt', 'state', 'stateByName', 'stateAt'])
         && d.keys().hasAll(['name', 'location', 'pastorName', 'updatedBy', 'updatedAt'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
         && d.location is string && d.location.size() >= 1 && d.location.size() <= 160
@@ -44,7 +71,7 @@ service cloud.firestore {
 
     // Álbum do Google Fotos: só links de compartilhamento do próprio Google.
     function validAlbum(d) {
-      return d.keys().hasOnly(['title', 'url', 'order', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'url', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedAt', 'state', 'stateByName', 'stateAt'])
         && d.keys().hasAll(['title', 'url', 'order', 'updatedBy', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 60
         && d.url is string && d.url.size() <= 300
@@ -56,7 +83,7 @@ service cloud.firestore {
 
     // Aviso do mural (RN16). endDate é texto AAAA-MM-DD (o limite de 90 dias é conferido na tela).
     function validNotice(d) {
-      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'eventIds', 'eventDate', 'icon', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'eventIds', 'eventDate', 'icon', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt', 'state', 'stateByName', 'stateAt'])
         && d.keys().hasAll(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'updatedBy', 'updatedByName', 'updatedAt'])
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
         && d.text is string && d.text.size() <= 400
@@ -93,7 +120,16 @@ service cloud.firestore {
         && (!('invite' in d) || d.invite is string)
         && d.active == true
         && d.createdAt == request.time
-        && ((d.role == 'admin' && d.department == null)
+        && ((d.role in ['admin', 'media'] && d.department == null)
+            || (d.role == 'leader' && d.department is string && isDept(d.department)));
+    }
+
+    // Perfil já existente: o cargo 'master' só é atribuído direto no banco.
+    function validUserFields(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && (!('nickname' in d) || (d.nickname is string && d.nickname.size() <= 40))
+        && d.active is bool
+        && ((d.role in ['master', 'admin', 'media'] && d.department == null)
             || (d.role == 'leader' && d.department is string && isDept(d.department)));
     }
 
@@ -102,6 +138,7 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/invites/$(inviteId);
       return exists(path)
         && get(path).data.used == false
+        && get(path).data.get('state', '') == ''
         && get(path).data.expiresAt > request.time
         && get(path).data.role == d.role
         && get(path).data.department == d.department
@@ -121,8 +158,9 @@ service cloud.firestore {
       return d.last in d.get('events', {})
         ? existsAfter(path)
           && getAfter(path).data.date[0:4] == year
-          && getAfter(path).data.diff(d.events[d.last]).affectedKeys().hasOnly(['updatedBy', 'updatedAt'])
-        : !existsAfter(path) || getAfter(path).data.date[0:4] != year;
+          && getAfter(path).data.get('state', '') == ''
+          && getAfter(path).data.diff(d.events[d.last]).affectedKeys().hasOnly(['updatedBy', 'updatedAt', 'state', 'stateByName', 'stateAt'])
+        : !existsAfter(path) || getAfter(path).data.date[0:4] != year || getAfter(path).data.get('state', '') != '';
     }
 
     match /calendar/{year} {
@@ -138,57 +176,77 @@ service cloud.firestore {
 
     match /events/{id} {
       allow read: if true;
-      allow create: if validEvent(request.resource.data) && canManage(request.resource.data.department);
+      allow create: if validEvent(request.resource.data) && canManage(request.resource.data.department)
+        && stateOf(request.resource.data) == '';
       allow update: if validEvent(request.resource.data)
-        && canManage(resource.data.department) && canManage(request.resource.data.department);
-      allow delete: if canManage(resource.data.department);
+        && canManage(resource.data.department) && canManage(request.resource.data.department)
+        && stateChangeOk();
+      allow delete: if false;
     }
 
     match /congregations/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && validCongregation(request.resource.data);
-      allow delete: if isAdmin();
+      allow create: if isAdmin() && validCongregation(request.resource.data) && stateOf(request.resource.data) == '';
+      allow update: if isAdmin() && validCongregation(request.resource.data) && stateChangeOk();
+      allow delete: if false;
     }
 
     match /albums/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && validAlbum(request.resource.data);
-      allow delete: if isAdmin();
+      // Quem criou fica registrado e não muda.
+      allow create: if isEditor() && validAlbum(request.resource.data) && stateOf(request.resource.data) == ''
+        && request.resource.data.get('createdBy', null) == request.auth.uid
+        && request.resource.data.get('createdByName', null) == myName()
+        && request.resource.data.get('createdAt', null) == request.time;
+      allow update: if isEditor() && validAlbum(request.resource.data) && stateChangeOk()
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
+        && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
+      allow delete: if false;
     }
 
-    // department null (Geral): só Admin (canManage(null) nunca vale para Líder).
+    // department null (Geral): só Master, Administrador e Mídia (canManage(null) nunca vale para Líder).
     match /notices/{id} {
       allow read: if resource.data.get('status', 'published') == 'published' || canManage(resource.data.department);
       allow create: if validNotice(request.resource.data) && canManage(request.resource.data.department)
         && request.resource.data.get('createdBy', null) == request.auth.uid
         && request.resource.data.get('createdAt', null) == request.time
-        && request.resource.data.get('createdByName', null) is string;
-      allow update: if validNotice(request.resource.data)
+        && request.resource.data.get('createdByName', null) is string
+        && stateOf(request.resource.data) == '';
+      allow update: if validNotice(request.resource.data) && stateChangeOk()
         && canManage(resource.data.department) && canManage(request.resource.data.department)
-        && (isAdmin() || request.resource.data.get('order', null) == resource.data.get('order', null))
+        && (isEditor() || request.resource.data.get('order', null) == resource.data.get('order', null))
         && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
         && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /prayers/{id} {
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['message', 'createdAt'])
         && request.resource.data.keys().hasAll(['message', 'createdAt'])
         && request.resource.data.message is string
         && request.resource.data.message.size() >= 5
         && request.resource.data.message.size() <= 2000
         && request.resource.data.createdAt == request.time;
-      allow update: if false;
+      // Marcar como lido grava quem leu (uma vez só); ocultar não mexe no texto do pedido.
+      allow update: if isAdmin() && stateOf(resource.data) != 'deleted'
+        && (onlyState()
+          || (!('readBy' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'readByName', 'readAt'])
+            && request.resource.data.readBy == request.auth.uid
+            && request.resource.data.readByName == myName()
+            && request.resource.data.readAt == request.time));
+      allow delete: if false;
     }
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
 
-      // Admin cria qualquer perfil; o primeiro admin cria o próprio, junto com config/bootstrap (mesmo lote).
+      // Master cria perfil; o primeiro admin cria o próprio, junto com config/bootstrap (mesmo lote).
       allow create: if validNewProfile(request.resource.data, uid)
-        && (isAdmin()
+        && (isMaster()
             || (request.auth.uid == uid
                 && !exists(/databases/$(database)/documents/config/bootstrap)
                 && existsAfter(/databases/$(database)/documents/config/bootstrap)
@@ -199,27 +257,29 @@ service cloud.firestore {
                 && request.resource.data.get('invite', null) is string
                 && validInviteUse(request.resource.data.invite, request.resource.data, uid)));
 
-      // Admin altera só nome, perfil, departamento e ativo; não rebaixa nem desativa a si mesmo (RN11).
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'department', 'active'])
-        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
-        && request.resource.data.active is bool
-        && ((request.resource.data.role == 'admin' && request.resource.data.department == null)
-            || (request.resource.data.role == 'leader' && request.resource.data.department is string
-                && isDept(request.resource.data.department)))
-        && (request.auth.uid != uid
-            || (request.resource.data.role == 'admin' && request.resource.data.active == true));
+      // Administrador gerencia só Líderes; Master gerencia todos. O cargo de Master ninguém muda (RN11).
+      allow update: if validUserFields(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nickname', 'role', 'department', 'active', 'state', 'stateByName', 'stateAt'])
+        && stateChangeOk()
+        // Cada um muda o próprio apelido (Administrador e Master, também o nome).
+        && ((hasProfile() && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname']))
+          || (isAdmin() && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nickname']))
+          || (isMaster() && request.auth.uid != uid
+              && resource.data.role != 'master' && request.resource.data.role != 'master')
+          || (isAdmin() && resource.data.role == 'leader' && request.resource.data.role == 'leader'));
 
       allow delete: if false;
     }
 
     match /invites/{id} {
       allow get: if true;
-      allow list: if isAdmin();
-      allow create: if isAdmin()
+      allow list: if isMaster() || (isAdmin() && resource.data.role == 'leader');
+      allow create: if (isMaster() || (isAdmin() && request.resource.data.role == 'leader'))
         && request.resource.data.keys().hasOnly(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
         && request.resource.data.keys().hasAll(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
-        && ((request.resource.data.role == 'admin' && request.resource.data.department == null)
+        && ((request.resource.data.role in ['admin', 'media'] && request.resource.data.department == null)
             || (request.resource.data.role == 'leader' && request.resource.data.department is string
                 && isDept(request.resource.data.department)))
         && request.resource.data.expiresAt is timestamp
@@ -231,8 +291,11 @@ service cloud.firestore {
         && request.resource.data.usedBy == null
         && request.resource.data.usedAt == null;
       // Quem se cadastra marca o convite como usado, uma vez, antes de vencer, no mesmo lote do users/{uid}.
+      // Cancelar convite: marca como oculto.
+      allow update: if (isMaster() || (isAdmin() && resource.data.role == 'leader')) && onlyState();
       allow update: if signedIn()
         && resource.data.used == false
+        && stateOf(resource.data) == ''
         && resource.data.expiresAt > request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedAt'])
         && request.resource.data.used == true
@@ -240,18 +303,19 @@ service cloud.firestore {
         && request.resource.data.usedAt == request.time
         && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invite == id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /passwordHelp/{id} {
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow update: if isAdmin() && onlyState();
+      allow delete: if false;
       allow create: if request.resource.data.keys().hasOnly(['email', 'message', 'createdAt'])
         && request.resource.data.keys().hasAll(['email', 'message', 'createdAt'])
         && request.resource.data.email is string
         && request.resource.data.email.size() >= 3 && request.resource.data.email.size() <= 160
         && request.resource.data.message is string && request.resource.data.message.size() <= 300
         && request.resource.data.createdAt == request.time;
-      allow update: if false;
     }
 
     // Métricas anônimas (RN18): só contadores, chaves fixas, +1 por gravação.

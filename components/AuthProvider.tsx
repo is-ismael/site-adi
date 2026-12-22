@@ -13,9 +13,12 @@ interface AuthState {
   loading: boolean;
 }
 
-const AuthContext = createContext<AuthState>({ user: null, profile: null, loading: true });
+/** Relê o perfil depois de uma mudança (ex.: apelido). */
+type AuthValue = AuthState & { refreshProfile: () => Promise<void> };
 
-export function useAuth(): AuthState {
+const AuthContext = createContext<AuthValue>({ user: null, profile: null, loading: true, refreshProfile: async () => {} });
+
+export function useAuth(): AuthValue {
   return useContext(AuthContext);
 }
 
@@ -82,5 +85,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  async function refreshProfile() {
+    const user = state.user;
+    if (!user) return;
+    const profile = await getProfile(user.uid);
+    setState((s) => (s.user === user ? { ...s, profile: profile?.active ? profile : null } : s));
+  }
+
+  return <AuthContext.Provider value={{ ...state, refreshProfile }}>{children}</AuthContext.Provider>;
 }

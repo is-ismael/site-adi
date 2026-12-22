@@ -17,6 +17,7 @@ try {
   if (!r.ok) throw new Error(`resposta ${r.status}`);
   const docs = (await r.json()).documents ?? [];
   albums = docs
+    .filter((d) => !d.fields.state?.stringValue) // oculto ou excluído não entra
     .map((d) => ({ title: d.fields.title.stringValue, url: d.fields.url.stringValue, order: Number(d.fields.order.integerValue ?? d.fields.order.doubleValue ?? 0) }))
     .sort((a, b) => a.order - b.order)
     .map(({ title, url }) => ({ title, url, photos: albums.find((a) => a.url === url)?.photos ?? [] }));

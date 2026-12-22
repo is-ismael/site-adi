@@ -6,7 +6,6 @@ import { useAuth } from "@/components/AuthProvider";
 import { asset } from "@/lib/asset";
 import {
   archiveNotice,
-  deleteNotice,
   duplicateNotice,
   friendlyError,
   listNoticesForAdmin,
@@ -14,15 +13,17 @@ import {
   publishNotice,
   reorderNotices,
   saveNotice,
+  setItemState,
   sortNotices,
 } from "@/lib/data";
+import StateActions, { STATE_MSG } from "@/components/StateActions";
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { addDaysISO, formatDateBR, shortDateBR, todayISO } from "@/lib/dates";
-import { isAdmin } from "@/lib/permissions";
-import type { Department, EventDepartment, EventItem, Notice, NoticeIconId } from "@/lib/types";
+import { isEditor } from "@/lib/permissions";
+import type { Department, EventDepartment, EventItem, ItemState, Notice, NoticeIconId } from "@/lib/types";
 import NoticeIconPicker from "@/components/NoticeIconPicker";
 
-type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado";
+type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado" | "oculto";
 
 const SELOS: Record<Situacao, { label: string; cls: string }> = {
   rascunho: { label: "Rascunho", cls: "bg-gray-200 text-gray-900" },
@@ -30,6 +31,7 @@ const SELOS: Record<Situacao, { label: string; cls: string }> = {
   "no-ar": { label: "No ar", cls: "bg-green-100 text-green-900" },
   encerrado: { label: "Encerrado", cls: "bg-amber-100 text-amber-900" },
   retirado: { label: "Retirado do ar", cls: "bg-red-100 text-red-900" },
+  oculto: { label: "Oculto", cls: "bg-gray-300 text-gray-900" },
 };
 
 const FILTROS: { value: Situacao | "todos"; label: string }[] = [
@@ -39,9 +41,11 @@ const FILTROS: { value: Situacao | "todos"; label: string }[] = [
   { value: "rascunho", label: "Rascunhos" },
   { value: "encerrado", label: "Encerrados" },
   { value: "retirado", label: "Retirados" },
+  { value: "oculto", label: "Ocultos" },
 ];
 
 function situacao(n: Notice, today: string): Situacao {
+  if (n.state === "hidden") return "oculto";
   if (n.status === "draft") return "rascunho";
   if (n.status === "archived") return "retirado";
   if (n.endDate < today) return "encerrado";
@@ -79,7 +83,7 @@ function Manager() {
   const { user, profile } = useAuth();
   const [filtro, setFiltro] = useState<Situacao | "todos">("todos");
   const [startDate, setStartDate] = useState(() => todayISO());
-  const admin = isAdmin(profile);
+  const admin = isEditor(profile); // escolhe o departamento (inclusive Geral) e ordena
   const [items, setItems] = useState<Notice[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
   const [title, setTitle] = useState("");
@@ -104,7 +108,7 @@ function Manager() {
     try {
       setItems(await listNoticesForAdmin(profile));
       const proximos = await listUpcomingEvents(91);
-      setEventos(agrupar(proximos.filter((ev) => profile.role === "admin" || ev.department === profile.department)));
+      setEventos(agrupar(proximos.filter((ev) => isEditor(profile) || ev.department === profile.department)));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -204,18 +208,9 @@ function Manager() {
     setBusy(false);
   }
 
-  async function onDelete(n: Notice) {
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
-    setMsg("");
-    setErr("");
-    try {
-      await deleteNotice(n.id);
-      if (editId === n.id) reset();
-      setMsg("Aviso excluído.");
-      await load();
-    } catch (e) {
-      setErr(friendlyError(e));
-    }
+  function onState(n: Notice, s: ItemState) {
+    if (editId === n.id && s === "deleted") reset();
+    act(() => setItemState("notices", n.id, s, profile!), STATE_MSG[s]);
   }
 
   async function act(fn: () => Promise<void>, ok: string) {
@@ -426,6 +421,7 @@ function Manager() {
                 </p>
                 <p className="text-sm">Criado em {formatCreated(n.createdAt)} por {n.createdByName || "—"}</p>
                 {n.updatedByName && <p className="text-sm">Alterado por {n.updatedByName}</p>}
+                {n.state === "hidden" && <p className="text-sm">Oculto por {n.stateByName || "—"}</p>}
                 {n.text && <p className="break-words">{n.text}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -449,7 +445,7 @@ function Manager() {
                     </>
                   );
                 })()}
-                {admin && <button type="button" onClick={() => onDelete(n)} className="btn-danger">Excluir</button>}
+                <StateActions state={n.state} name={`o aviso "${n.title}"`} onChange={(s) => onState(n, s)} />
               </div>
             </li>
           );

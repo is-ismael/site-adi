@@ -4,17 +4,18 @@ import { useState } from "react";
 import LiveIcon from "./LiveIcon";
 import Modal from "./Modal";
 import { useAuth } from "./AuthProvider";
+import StateActions from "./StateActions";
 import { canManageDepartment } from "@/lib/permissions";
-import { deleteEvent, friendlyError } from "@/lib/data";
+import { friendlyError, setEventState } from "@/lib/data";
 import { formatDateBR } from "@/lib/dates";
 import { deptLabel } from "@/lib/departments";
-import type { EventItem } from "@/lib/types";
+import type { EventItem, ItemState } from "@/lib/types";
 
 interface Props {
   event: EventItem | null;
   onClose: () => void;
   onEdit: (e: EventItem) => void;
-  onDeleted: (e: EventItem) => void;
+  onChanged: () => void;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -26,7 +27,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function EventDetails({ event, onClose, onEdit, onDeleted }: Props) {
+export default function EventDetails({ event, onClose, onEdit, onChanged }: Props) {
   const { profile } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,14 +37,13 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
     onClose();
   }
 
-  async function remove() {
-    if (!event) return;
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+  async function changeState(s: ItemState) {
+    if (!event || !profile) return;
     setBusy(true);
     setError("");
     try {
-      await deleteEvent(event.id);
-      onDeleted(event);
+      await setEventState(event.id, s, profile);
+      onChanged();
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -68,9 +68,7 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
                 <button type="button" disabled={busy} onClick={() => onEdit(event)} className={`${btn} bg-blue-600 text-white disabled:opacity-60`}>
                   Editar
                 </button>
-                <button type="button" disabled={busy} onClick={remove} className={`${btn} bg-red-50 text-red-700 disabled:opacity-60`}>
-                  {busy ? "Removendo..." : "Remover"}
-                </button>
+                <StateActions state={event.state} name={`o evento "${event.title}"`} disabled={busy} onChange={changeState} />
               </>
             )}
             <button type="button" onClick={close} className={`${btn} w-full border border-slate-300 bg-white text-slate-800 lg:w-auto`}>
@@ -84,6 +82,9 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
         <div className="flex flex-col gap-3">
           <h3 className="break-words text-xl font-bold text-slate-900">{event.title}</h3>
           <dl className="flex flex-col gap-3">
+          {event.state === "hidden" && (
+            <Field label="Situação">Oculto{event.stateByName ? ` por ${event.stateByName}` : ""} (só quem gerencia vê)</Field>
+          )}
           <Field label="Departamento">
             {deptLabel(event.department)}
             {event.sede && " · Sede"}

@@ -6,6 +6,7 @@ import { friendlyError, getInvite, isInviteUsable, registerWithInvite } from "@/
 import type { Invite } from "@/lib/types";
 import { deptLabel } from "@/lib/departments";
 import PasswordInput from "@/components/PasswordInput";
+import { ROLE_LABEL } from "@/lib/permissions";
 
 const input = "rounded-[10px] border border-line px-3";
 
@@ -55,7 +56,7 @@ function CadastroForm() {
     setBusy(false);
   }
 
-  const title = invite?.role === "admin" ? "Administrador" : `Líder do departamento ${invite?.department ? deptLabel(invite.department) : ""}`;
+  const title = !invite ? "" : invite.role !== "leader" ? ROLE_LABEL[invite.role] : `Líder do departamento ${invite.department ? deptLabel(invite.department) : ""}`;
 
   return (
     <div className="card mx-auto flex max-w-md flex-col gap-4 p-6">

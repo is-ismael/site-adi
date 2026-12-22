@@ -45,13 +45,13 @@ export default function MonthEventList({
                 type="button"
                 onClick={() => onOpen(ev)}
                 style={{ backgroundColor: c.bg, borderColor: c.border, borderLeftColor: c.strong }}
-                className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-[10px] border border-l-8 p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+                className={`flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-[10px] border border-l-8 p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 ${ev.state === "hidden" ? "border-dashed opacity-50" : ""}`}
               >
                 <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
                   {shortDateBR(ev.date)}
                   {ev.live && <LiveIcon className="h-3.5 w-3.5" />}
                 </span>
-                <span className="block break-words text-base font-bold text-slate-900">{ev.title}</span>
+                <span className="block break-words text-base font-bold text-slate-900">{ev.state === "hidden" && "(Oculto) "}{ev.title}</span>
               </button>
             </li>
           );

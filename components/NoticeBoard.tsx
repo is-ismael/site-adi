@@ -291,9 +291,11 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
           setAberto(null);
           router.push("/calendario");
         }}
-        onDeleted={(e) => {
+        onChanged={() => {
+          // Ocultado ou excluído aqui mesmo: sai do mural na hora.
+          const id = aberto?.id;
           setAberto(null);
-          setRemovidos((r) => [...r, e.id]);
+          if (id) setRemovidos((r) => [...r, id]);
         }}
       />
     </section>

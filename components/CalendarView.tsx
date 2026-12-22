@@ -6,7 +6,8 @@ import EventCard from "./EventCard";
 import EventDetails from "./EventDetails";
 import EventForm from "./EventForm";
 import MonthEventList from "./MonthEventList";
-import { friendlyError, listEventsByYear } from "@/lib/data";
+import { friendlyError, listEventsByYear, listHiddenEvents } from "@/lib/data";
+import { canManageDepartment } from "@/lib/permissions";
 import { MONTHS, WEEKDAYS, currentMonthIndex, maxMonthIndex, monthCells, todayISO } from "@/lib/dates";
 import { DEPT_COLORS, FILTER_DEPARTMENTS, deptLabel } from "@/lib/departments";
 import type { EventDepartment, EventItem } from "@/lib/types";
@@ -24,6 +25,7 @@ export default function CalendarView() {
   const { profile } = useAuth();
   const [filter, setFilter] = useState<Filter>("Todos");
   const [events, setEvents] = useState<EventItem[] | null>(null);
+  const [hidden, setHidden] = useState<EventItem[]>([]);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<EventItem | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -79,6 +81,31 @@ export default function CalendarView() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  // Quem gerencia vê também os ocultos, para poder mostrá-los de novo.
+  const loadHidden = useCallback(async () => {
+    if (!profile) return setHidden([]);
+    try {
+      setHidden((await listHiddenEvents()).filter((e) => canManageDepartment(profile, e.department)));
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadHidden();
+  }, [loadHidden]);
+
+  const reload = () => {
+    void load();
+    void loadHidden();
+  };
+
+  const all = useMemo(() => {
+    const ids = new Set((events ?? []).map((e) => e.id));
+    return [...(events ?? []), ...(profile ? hidden.filter((e) => !ids.has(e.id)) : [])];
+  }, [events, hidden, profile]);
 
   // Alturas do cabeçalho do site e da barra de filtros (para os elementos fixos).
   useEffect(() => {
@@ -180,24 +207,24 @@ export default function CalendarView() {
 
   const byDay = useMemo(() => {
     const map: Record<string, EventItem[]> = {};
-    for (const ev of events ?? []) {
+    for (const ev of all) {
       if (!inFilter(ev, filter)) continue;
       (map[ev.date] ??= []).push(ev);
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.time.localeCompare(b.time));
     return map;
-  }, [events, filter]);
+  }, [all, filter]);
 
   // Eventos filtrados por mês ("AAAA-MM"), em ordem de data e horário (lista do celular).
   const byMonth = useMemo(() => {
     const map: Record<string, EventItem[]> = {};
-    for (const ev of events ?? []) {
+    for (const ev of all) {
       if (!inFilter(ev, filter)) continue;
       (map[ev.date.slice(0, 7)] ??= []).push(ev);
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
     return map;
-  }, [events, filter]);
+  }, [all, filter]);
 
   const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
   const pillBase = `relative inline-flex min-h-[31px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[0.8rem] after:absolute after:inset-x-0 after:-inset-y-1.5 sm:min-h-11 sm:gap-2 sm:px-4 sm:text-base sm:after:hidden sm:paisagem:min-h-9 font-bold text-slate-900 transition-shadow motion-reduce:transition-none ${focus}`;
@@ -419,9 +446,9 @@ export default function CalendarView() {
           setEditing(ev);
           setFormOpen(true);
         }}
-        onDeleted={() => {
+        onChanged={() => {
           setSelected(null);
-          void load();
+          reload();
         }}
       />
       <EventForm
@@ -430,7 +457,7 @@ export default function CalendarView() {
         onClose={() => setFormOpen(false)}
         onSaved={() => {
           setFormOpen(false);
-          void load();
+          reload();
         }}
       />
     </div>

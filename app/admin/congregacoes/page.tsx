@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
 import LocationPicker from "@/components/LocationPicker";
-import { deleteCongregation, friendlyError, geocodeAddress, listCongregations, saveCongregation } from "@/lib/data";
-import { WEEKDAY_NAMES, type Congregation, type ServiceTime } from "@/lib/types";
+import { friendlyError, geocodeAddress, listCongregations, setItemState, saveCongregation } from "@/lib/data";
+import StateActions, { HiddenBadge, STATE_MSG } from "@/components/StateActions";
+import { WEEKDAY_NAMES, type Congregation, type ItemState, type ServiceTime } from "@/lib/types";
 
 const input = "rounded-[10px] border border-line px-3";
 
 function Manager() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [items, setItems] = useState<Congregation[]>([]);
   const [editId, setEditId] = useState<string | undefined>();
   const [name, setName] = useState("");
@@ -27,7 +28,7 @@ function Manager() {
 
   const load = useCallback(async () => {
     try {
-      setItems(await listCongregations());
+      setItems(await listCongregations(true));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -109,14 +110,14 @@ function Manager() {
     setBusy(false);
   }
 
-  async function onDelete(c: Congregation) {
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+  async function onState(c: Congregation, s: ItemState) {
+    if (!profile) return;
     setMsg("");
     setErr("");
     try {
-      await deleteCongregation(c.id);
-      if (editId === c.id) reset();
-      setMsg("Congregação excluída.");
+      await setItemState("congregations", c.id, s, profile);
+      if (editId === c.id && s === "deleted") reset();
+      setMsg(STATE_MSG[s]);
       await load();
     } catch (e) {
       setErr(friendlyError(e));
@@ -228,7 +229,7 @@ function Manager() {
         {items.map((c) => (
           <li key={c.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
-              <p className="font-bold">{c.name}</p>
+              <p className="flex flex-wrap items-center gap-2 font-bold">{c.name} <HiddenBadge state={c.state} by={c.stateByName} /></p>
               <p>{c.location}</p>
               <p>Pastor: {c.pastorName}</p>
               {c.services.map((s, i) => (
@@ -240,7 +241,7 @@ function Manager() {
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={() => startEdit(c)} className="btn-secondary">Editar</button>
-              <button type="button" onClick={() => onDelete(c)} className="btn-danger">Excluir</button>
+              <StateActions state={c.state} name={`a congregação "${c.name}"`} onChange={(s) => onState(c, s)} />
             </div>
           </li>
         ))}
@@ -252,7 +253,7 @@ function Manager() {
 
 export default function CongregacoesAdminPage() {
   return (
-    <AdminGuard adminOnly>
+    <AdminGuard need="admin">
       <Manager />
     </AdminGuard>
   );

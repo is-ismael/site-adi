@@ -12,7 +12,6 @@ import {
 import {
   addDoc,
   collection,
-  deleteDoc,
   deleteField,
   doc,
   FieldPath,
@@ -33,6 +32,7 @@ import {
 import { getAuthClient, getDb } from "./firebase";
 import type {
   Album,
+  AlbumInput,
   Congregation,
   CongregationInput,
   Department,
@@ -40,13 +40,17 @@ import type {
   EventItem,
   DailyStats,
   Invite,
+  InviteRole,
+  ItemState,
   Notice,
   NoticeInput,
   PasswordHelp,
   PrayerRequest,
   Profile,
+  Role,
   ServiceTime,
 } from "./types";
+import { displayName, isAdmin, isEditor, isMaster } from "./permissions";
 import { addDaysISO, todayISO } from "./dates";
 
 /** Erro com mensagem já pronta para o usuário. */
@@ -96,6 +100,42 @@ export function friendlyError(e: unknown): string {
   }
 }
 
+// ---------- Ocultar e excluir (nada sai do banco) ----------
+
+function stateFields(x: DocumentData): { state: ItemState; stateByName: string } {
+  return { state: x.state === "hidden" || x.state === "deleted" ? x.state : "", stateByName: String(x.stateByName ?? "") };
+}
+
+const visible = (i: { state: ItemState }) => i.state === "";
+const notDeleted = (i: { state: ItemState }) => i.state !== "deleted";
+
+/** Apelido (ou nome) como está gravado agora: as regras conferem, e outra pessoa pode tê-lo mudado. */
+async function signature(profile: Profile): Promise<string> {
+  const me = await getProfile(profile.uid);
+  return displayName(me ?? profile);
+}
+
+async function stateStamp(state: ItemState, profile: Profile) {
+  return { state, stateByName: await signature(profile), stateAt: serverTimestamp() };
+}
+
+/** Ocultar ("hidden"), mostrar de novo ("") ou excluir ("deleted"). */
+export async function setItemState(
+  col: "congregations" | "albums" | "notices" | "prayers" | "passwordHelp" | "invites",
+  id: string,
+  state: ItemState,
+  profile: Profile,
+): Promise<void> {
+  // Onde as regras exigem "quem alterou", vai junto.
+  const extra =
+    col === "notices"
+      ? noticeStamp(profile)
+      : col === "congregations" || col === "albums"
+        ? { updatedBy: profile.uid, updatedAt: serverTimestamp() }
+        : {};
+  await updateDoc(doc(getDb(), col, id), { ...(await stateStamp(state, profile)), ...extra });
+}
+
 // ---------- Eventos ----------
 
 function toEvent(id: string, x: DocumentData): EventItem {
@@ -109,6 +149,7 @@ function toEvent(id: string, x: DocumentData): EventItem {
     description: x.description ?? "",
     live: x.live === true,
     sede: x.sede === true,
+    ...stateFields(x),
     updatedBy: x.updatedBy,
     updatedAt: toDate(x.updatedAt),
   };
@@ -129,21 +170,36 @@ export async function listEventsByYear(year: number): Promise<EventItem[]> {
       where("date", "<=", `${year}-12-31`),
       orderBy("date"),
     );
-    items = (await getDocs(q)).docs.map((d) => toEvent(d.id, d.data()));
+    items = (await getDocs(q)).docs.map((d) => toEvent(d.id, d.data())).filter(visible);
   }
   // Ordena por data e horário no cliente (evita índice composto).
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
-/** Tira o evento do resumo do ano (excluído ou mudou de ano). */
+/** Eventos ocultos, para quem pode mostrá-los de novo. */
+export async function listHiddenEvents(): Promise<EventItem[]> {
+  const snap = await getDocs(query(collection(getDb(), "events"), where("state", "==", "hidden")));
+  return snap.docs.map((d) => toEvent(d.id, d.data()));
+}
+
+/** Põe no resumo do ano a cópia do evento (as regras exigem que sejam iguais). */
+function addToSummary(batch: WriteBatch, year: string, id: string, fields: DocumentData): void {
+  batch.set(
+    doc(getDb(), "calendar", year),
+    { events: { [id]: fields }, last: id },
+    { mergeFields: [new FieldPath("events", id), "last"] },
+  );
+}
+
+/** Tira do resumo do ano (oculto, excluído ou mudou de ano). O evento continua em events. */
 function removeFromSummary(batch: WriteBatch, year: string, id: string): void {
   batch.set(doc(getDb(), "calendar", year), { events: { [id]: deleteField() }, last: id }, { merge: true });
 }
 
-/** Ano em que o evento está gravado hoje, ou "" se ele não existe. */
-async function savedYear(id: string): Promise<string> {
+/** O evento como está gravado hoje, ou null. */
+async function savedEvent(id: string): Promise<DocumentData | null> {
   const snap = await getDoc(doc(getDb(), "events", id));
-  return snap.exists() ? String(snap.data().date).slice(0, 4) : "";
+  return snap.exists() ? snap.data() : null;
 }
 
 export async function saveEvent(input: EventInput, uid: string, id?: string): Promise<void> {
@@ -159,25 +215,33 @@ export async function saveEvent(input: EventInput, uid: string, id?: string): Pr
     ...(input.sede && input.department !== "SEDE" ? { sede: true } : {}),
   };
   const ref = id ? doc(getDb(), "events", id) : doc(collection(getDb(), "events"));
-  const before = id ? await savedYear(id) : "";
+  const saved = id ? await savedEvent(id) : null;
+  const before = saved ? String(saved.date).slice(0, 4) : "";
   const year = fields.date.slice(0, 4);
-  // O evento e o resumo do ano vão no mesmo lote (as regras exigem que sejam iguais).
+  // Editar um evento oculto não o mostra de novo.
+  const kept = saved?.state !== undefined ? { state: saved.state, stateByName: saved.stateByName, stateAt: saved.stateAt } : {};
+  // O evento e o resumo do ano vão no mesmo lote.
   const batch = writeBatch(getDb());
-  batch.set(ref, { ...fields, updatedBy: uid, updatedAt: serverTimestamp() });
-  batch.set(
-    doc(getDb(), "calendar", year),
-    { events: { [ref.id]: fields }, last: ref.id },
-    { mergeFields: [new FieldPath("events", ref.id), "last"] },
-  );
+  batch.set(ref, { ...fields, ...kept, updatedBy: uid, updatedAt: serverTimestamp() });
+  if (saved?.state) removeFromSummary(batch, year, ref.id);
+  else addToSummary(batch, year, ref.id, fields);
   if (before && before !== year) removeFromSummary(batch, before, ref.id);
   await batch.commit();
 }
 
-export async function deleteEvent(id: string): Promise<void> {
-  const year = await savedYear(id);
+export async function setEventState(id: string, state: ItemState, profile: Profile): Promise<void> {
+  const saved = await savedEvent(id);
+  if (!saved) throw new UserMessageError("Este evento não foi encontrado.");
+  const year = String(saved.date).slice(0, 4);
+  const stamp = await stateStamp(state, profile);
   const batch = writeBatch(getDb());
-  batch.delete(doc(getDb(), "events", id));
-  if (year) removeFromSummary(batch, year, id);
+  batch.update(doc(getDb(), "events", id), { ...stamp, updatedBy: profile.uid, updatedAt: serverTimestamp() });
+  if (state) removeFromSummary(batch, year, id);
+  else {
+    const fields = { ...saved };
+    for (const k of ["updatedBy", "updatedAt", "state", "stateByName", "stateAt"]) delete fields[k];
+    addToSummary(batch, year, id, fields);
+  }
   await batch.commit();
 }
 
@@ -194,12 +258,13 @@ export async function listUpcomingEvents(days = 7): Promise<EventItem[]> {
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => toEvent(d.id, d.data()))
+    .filter(visible)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
 // ---------- Congregações ----------
 
-export async function listCongregations(): Promise<Congregation[]> {
+export async function listCongregations(withHidden = false): Promise<Congregation[]> {
   const snap = await getDocs(collection(getDb(), "congregations"));
   return snap.docs
     .map((d) => {
@@ -212,10 +277,12 @@ export async function listCongregations(): Promise<Congregation[]> {
         lat: typeof x.lat === "number" ? x.lat : null,
         lng: typeof x.lng === "number" ? x.lng : null,
         services: Array.isArray(x.services) ? (x.services as ServiceTime[]) : [],
+        ...stateFields(x),
         updatedBy: x.updatedBy,
         updatedAt: toDate(x.updatedAt),
       } as Congregation;
     })
+    .filter(withHidden ? notDeleted : visible)
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
@@ -235,28 +302,41 @@ export async function saveCongregation(input: CongregationInput, uid: string, id
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   };
-  if (id) await setDoc(doc(getDb(), "congregations", id), data);
+  // updateDoc: não mexe no que marca se está oculta.
+  if (id) await updateDoc(doc(getDb(), "congregations", id), data);
   else await addDoc(collection(getDb(), "congregations"), data);
 }
 
-export async function deleteCongregation(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "congregations", id));
-}
-
-export async function listAlbums(): Promise<Album[]> {
+export async function listAlbums(withHidden = false): Promise<Album[]> {
   const snap = await getDocs(collection(getDb(), "albums"));
   return snap.docs
     .map((d) => {
       const x = d.data();
-      return { id: d.id, title: String(x.title), url: String(x.url), order: typeof x.order === "number" ? x.order : 0 };
+      return {
+        id: d.id,
+        title: String(x.title),
+        url: String(x.url),
+        order: typeof x.order === "number" ? x.order : 0,
+        createdByName: String(x.createdByName ?? ""),
+        createdAt: toDate(x.createdAt),
+        ...stateFields(x),
+      };
     })
+    .filter(withHidden ? notDeleted : visible)
     .sort((a, b) => a.order - b.order);
 }
 
-export async function saveAlbum(input: Omit<Album, "id">, uid: string, id?: string): Promise<void> {
-  const data = { title: input.title.trim(), url: input.url.trim(), order: input.order, updatedBy: uid, updatedAt: serverTimestamp() };
-  if (id) await setDoc(doc(getDb(), "albums", id), data);
-  else await addDoc(collection(getDb(), "albums"), data);
+export async function saveAlbum(input: AlbumInput, profile: Profile, id?: string): Promise<void> {
+  const data = { title: input.title.trim(), url: input.url.trim(), order: input.order, updatedBy: profile.uid, updatedAt: serverTimestamp() };
+  // updateDoc: quem criou continua registrado.
+  if (id) await updateDoc(doc(getDb(), "albums", id), data);
+  else
+    await addDoc(collection(getDb(), "albums"), {
+      ...data,
+      createdBy: profile.uid,
+      createdByName: await signature(profile),
+      createdAt: serverTimestamp(),
+    });
 }
 
 /** Grava o `order` de vários álbuns de uma vez. */
@@ -265,10 +345,6 @@ export async function reorderAlbums(updates: { id: string; order: number }[], ui
   const batch = writeBatch(db);
   for (const u of updates) batch.update(doc(db, "albums", u.id), { order: u.order, updatedBy: uid, updatedAt: serverTimestamp() });
   await batch.commit();
-}
-
-export async function deleteAlbum(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "albums", id));
 }
 
 /** Busca coordenadas no Nominatim (uma consulta por chamada). null = não achou. */
@@ -307,6 +383,7 @@ function toNotice(id: string, x: DocumentData): Notice {
     eventDate: x.eventDate ?? "",
     icon: x.icon ?? "alfinete",
     order: typeof x.order === "number" ? x.order : null,
+    ...stateFields(x),
     createdBy: x.createdBy ?? "",
     createdByName: x.createdByName ?? "",
     createdAt: toDate(x.createdAt),
@@ -333,23 +410,24 @@ export async function listActiveNotices(): Promise<Notice[]> {
   );
   return snap.docs
     .map((d) => toNotice(d.id, d.data()))
-    .filter((n) => !n.startDate || n.startDate <= today)
+    .filter((n) => visible(n) && (!n.startDate || n.startDate <= today))
     .sort(sortNotices);
 }
 
-/** Admin: todos; Líder: só os do seu departamento. Inclui vencidos. */
+/** Líder: só os do seu departamento; os demais: todos. Inclui vencidos e ocultos. */
 export async function listNoticesForAdmin(profile: Profile): Promise<Notice[]> {
   const col = collection(getDb(), "notices");
   const snap =
-    profile.role === "admin"
+    isEditor(profile)
       ? await getDocs(col)
       : await getDocs(query(col, where("department", "==", profile.department)));
   return snap.docs
     .map((d) => toNotice(d.id, d.data()))
+    .filter(notDeleted)
     .sort(sortNotices);
 }
 
-/** Só Admin (regra). Grava o `order` de cada aviso num único lote. */
+/** Master, Administrador e Mídia. Grava o `order` de cada aviso num único lote. */
 export async function reorderNotices(updates: { id: string; order: number }[], profile: Profile): Promise<void> {
   const db = getDb();
   const batch = writeBatch(db);
@@ -358,7 +436,7 @@ export async function reorderNotices(updates: { id: string; order: number }[], p
 }
 
 function noticeStamp(profile: Profile) {
-  return { updatedBy: profile.uid, updatedByName: profile.name, updatedAt: serverTimestamp() };
+  return { updatedBy: profile.uid, updatedByName: displayName(profile), updatedAt: serverTimestamp() };
 }
 
 export async function saveNotice(input: NoticeInput, profile: Profile, id?: string): Promise<void> {
@@ -387,7 +465,7 @@ export async function saveNotice(input: NoticeInput, profile: Profile, id?: stri
       ...data,
       order: Date.now(), // entra no fim da fila
       createdBy: profile.uid,
-      createdByName: profile.name,
+      createdByName: displayName(profile),
       createdAt: serverTimestamp(),
     });
 }
@@ -426,11 +504,6 @@ export async function duplicateNotice(n: Notice, profile: Profile): Promise<void
   );
 }
 
-/** Só Admin (regra). */
-export async function deleteNotice(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "notices", id));
-}
-
 // ---------- Pedidos de oração ----------
 
 export async function sendPrayer(message: string): Promise<void> {
@@ -442,15 +515,21 @@ export async function sendPrayer(message: string): Promise<void> {
 
 export async function listPrayers(): Promise<PrayerRequest[]> {
   const snap = await getDocs(query(collection(getDb(), "prayers"), orderBy("createdAt", "desc")));
-  return snap.docs.map((d) => ({
-    id: d.id,
-    message: d.data().message,
-    createdAt: toDate(d.data().createdAt),
-  }));
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      message: d.data().message,
+      createdAt: toDate(d.data().createdAt),
+      readByName: String(d.data().readByName ?? ""),
+      readAt: toDate(d.data().readAt),
+      ...stateFields(d.data()),
+    }))
+    .filter(notDeleted);
 }
 
-export async function deletePrayer(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "prayers", id));
+/** Registra quem leu (fica o primeiro). */
+export async function markPrayerRead(id: string, profile: Profile): Promise<void> {
+  await updateDoc(doc(getDb(), "prayers", id), { readBy: profile.uid, readByName: await signature(profile), readAt: serverTimestamp() });
 }
 
 // ---------- Usuários ----------
@@ -459,6 +538,7 @@ function toProfile(uid: string, x: DocumentData): Profile {
   return {
     uid,
     name: x.name,
+    nickname: String(x.nickname ?? ""),
     email: x.email,
     role: x.role,
     department: x.department ?? null,
@@ -466,6 +546,8 @@ function toProfile(uid: string, x: DocumentData): Profile {
     createdAt: toDate(x.createdAt),
   };
 }
+
+const stillListed = (d: { data(): DocumentData }) => d.data().state !== "deleted";
 
 /** Perfil de users/{uid}; null se não existir. */
 export async function getProfile(uid: string): Promise<Profile | null> {
@@ -476,20 +558,21 @@ export async function getProfile(uid: string): Promise<Profile | null> {
 export async function listUsers(): Promise<Profile[]> {
   const snap = await getDocs(collection(getDb(), "users"));
   return snap.docs
+    .filter(stillListed)
     .map((d) => toProfile(d.id, d.data()))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 function profileData(
   uid: string,
-  v: { name: string; email: string; role: "admin" | "leader"; department: Department | null; invite?: string },
+  v: { name: string; email: string; role: Role; department: Department | null; invite?: string },
 ) {
   return {
     uid,
     name: v.name.trim(),
     email: v.email.trim(),
     role: v.role,
-    department: v.role === "admin" ? null : v.department,
+    department: v.role === "leader" ? v.department : null,
     active: true,
     createdAt: serverTimestamp(),
     ...(v.invite ? { invite: v.invite } : {}),
@@ -498,14 +581,25 @@ function profileData(
 
 export async function updateUser(
   uid: string,
-  v: { name: string; role: "admin" | "leader"; department: Department | null; active: boolean },
+  v: { name: string; nickname: string; role: Role; department: Department | null; active: boolean },
 ): Promise<void> {
   await updateDoc(doc(getDb(), "users", uid), {
     name: v.name.trim(),
+    nickname: v.nickname.trim(),
     role: v.role,
-    department: v.role === "admin" ? null : v.department,
+    department: v.role === "leader" ? v.department : null,
     active: v.active,
   });
+}
+
+/** Cada pessoa muda o próprio apelido. */
+export async function updateMyNickname(uid: string, nickname: string): Promise<void> {
+  await updateDoc(doc(getDb(), "users", uid), { nickname: nickname.trim() });
+}
+
+/** Master: tira o usuário das listas e do painel. O cadastro continua no banco. */
+export async function excludeUser(uid: string, profile: Profile): Promise<void> {
+  await updateDoc(doc(getDb(), "users", uid), { active: false, ...(await stateStamp("deleted", profile)) });
 }
 
 export async function sendPasswordReset(email: string): Promise<void> {
@@ -596,6 +690,7 @@ export async function confirmNewPassword(oobCode: string, password: string): Pro
 function toInvite(id: string, x: DocumentData): Invite {
   return {
     id,
+    state: stateFields(x).state,
     role: x.role,
     department: x.department ?? null,
     expiresAt: toDate(x.expiresAt),
@@ -608,11 +703,11 @@ function toInvite(id: string, x: DocumentData): Invite {
 }
 
 export function isInviteUsable(i: Invite | null): i is Invite {
-  return !!i && !i.used && !!i.expiresAt && i.expiresAt.getTime() > Date.now();
+  return !!i && !i.used && !i.state && !!i.expiresAt && i.expiresAt.getTime() > Date.now();
 }
 
 export async function createInvite(v: {
-  role: "admin" | "leader";
+  role: InviteRole;
   department: Department | null;
   days: number;
 }): Promise<string> {
@@ -623,7 +718,7 @@ export async function createInvite(v: {
   const ref = doc(collection(getDb(), "invites"));
   await setDoc(ref, {
     role: v.role,
-    department: v.role === "admin" ? null : v.department,
+    department: v.role === "leader" ? v.department : null,
     expiresAt: Timestamp.fromMillis(Date.now() + days * 86400000),
     createdBy: uid,
     createdAt: serverTimestamp(),
@@ -634,16 +729,14 @@ export async function createInvite(v: {
   return ref.id;
 }
 
-export async function listInvites(): Promise<Invite[]> {
-  const snap = await getDocs(query(collection(getDb(), "invites"), where("used", "==", false)));
+export async function listInvites(profile: Profile): Promise<Invite[]> {
+  // Administrador só pode ver convites de Líder (regra), então a consulta já pede só esses.
+  const only = !isMaster(profile) && isAdmin(profile) ? [where("role", "==", "leader")] : [];
+  const snap = await getDocs(query(collection(getDb(), "invites"), where("used", "==", false), ...only));
   return snap.docs
     .map((d) => toInvite(d.id, d.data()))
     .filter((i) => isInviteUsable(i))
     .sort((a, b) => (a.expiresAt?.getTime() ?? 0) - (b.expiresAt?.getTime() ?? 0));
-}
-
-export async function cancelInvite(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "invites", id));
 }
 
 export async function getInvite(id: string): Promise<Invite | null> {
@@ -812,14 +905,12 @@ export async function requestPasswordHelp(email: string, message: string): Promi
 
 export async function listPasswordHelp(): Promise<PasswordHelp[]> {
   const snap = await getDocs(query(collection(getDb(), "passwordHelp"), orderBy("createdAt", "desc")));
-  return snap.docs.map((d) => ({
-    id: d.id,
-    email: d.data().email,
-    message: d.data().message ?? "",
-    createdAt: toDate(d.data().createdAt),
-  }));
-}
-
-export async function deletePasswordHelp(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), "passwordHelp", id));
+  return snap.docs
+    .filter((d) => !d.data().state)
+    .map((d) => ({
+      id: d.id,
+      email: d.data().email,
+      message: d.data().message ?? "",
+      createdAt: toDate(d.data().createdAt),
+    }));
 }

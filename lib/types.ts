@@ -3,7 +3,17 @@ export type Department = "UFADI" | "UVADI" | "UMADI" | "UCADI" | "GERAL" | "LOCA
 // Eventos aceitam também "SEDE" (cultos de terça e domingo); perfis e avisos não.
 export type EventDepartment = Department | "SEDE";
 
-export interface EventItem {
+export type Role = "master" | "admin" | "media" | "leader";
+
+/** '' visível · 'hidden' oculto (pode voltar) · 'deleted' excluído (some para todos). Nada sai do banco. */
+export type ItemState = "" | "hidden" | "deleted";
+
+export interface Hideable {
+  state: ItemState;
+  stateByName: string; // quem ocultou ou excluiu
+}
+
+export interface EventItem extends Hideable {
   id: string;
   title: string;
   department: EventDepartment;
@@ -17,7 +27,7 @@ export interface EventItem {
   updatedAt: Date | null;
 }
 
-export type EventInput = Omit<EventItem, "id" | "updatedBy" | "updatedAt">;
+export type EventInput = Omit<EventItem, "id" | "updatedBy" | "updatedAt" | keyof Hideable>;
 
 export const WEEKDAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 
@@ -29,7 +39,7 @@ export interface ServiceTime {
   label: string;
 }
 
-export interface Congregation {
+export interface Congregation extends Hideable {
   id: string;
   name: string;
   location: string;
@@ -41,21 +51,25 @@ export interface Congregation {
   updatedAt: Date | null;
 }
 
-export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updatedAt">;
+export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updatedAt" | keyof Hideable>;
 
 export type NoticeStatus = "draft" | "published" | "archived";
 
 /** Álbum público do Google Fotos (coleção `albums`). */
-export interface Album {
+export interface Album extends Hideable {
   id: string;
   title: string;
   url: string;
   order: number;
+  createdByName: string;
+  createdAt: Date | null;
 }
+
+export type AlbumInput = Pick<Album, "title" | "url" | "order">;
 
 export type NoticeIconId = "alfinete" | "calendario" | "megafone" | "estrela" | "coracao" | "atencao";
 
-export interface Notice {
+export interface Notice extends Hideable {
   id: string;
   title: string;
   text: string;
@@ -82,29 +96,35 @@ export interface Notice {
 
 export type NoticeInput = Omit<
   Notice,
-  "id" | "order" | "createdBy" | "createdByName" | "createdAt" | "updatedBy" | "updatedByName" | "updatedAt"
+  "id" | "order" | "createdBy" | "createdByName" | "createdAt" | "updatedBy" | "updatedByName" | "updatedAt" | keyof Hideable
 >;
 
-export interface PrayerRequest {
+export interface PrayerRequest extends Hideable {
   id: string;
   message: string;
   createdAt: Date | null;
+  readByName: string; // "" = ainda não lido
+  readAt: Date | null;
 }
 
 export interface Profile {
   uid: string;
   name: string;
+  nickname: string; // "" = usa o nome; é o que aparece nos registros
   email: string;
-  role: "admin" | "leader";
+  role: Role;
   department: Department | null;
   active: boolean;
   createdAt: Date | null;
   invite?: string;
 }
 
+export type InviteRole = Exclude<Role, "master">;
+
 export interface Invite {
   id: string;
-  role: "admin" | "leader";
+  state: ItemState; // 'hidden' = cancelado
+  role: InviteRole;
   department: Department | null;
   expiresAt: Date | null;
   createdBy: string;

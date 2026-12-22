@@ -311,7 +311,7 @@ function Metrics() {
 
 export default function MetricasPage() {
   return (
-    <AdminGuard adminOnly>
+    <AdminGuard need="admin">
       <Metrics />
     </AdminGuard>
   );

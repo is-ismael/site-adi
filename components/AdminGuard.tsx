@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { friendlyError, refreshVerification, resendVerification } from "@/lib/data";
+import { isAdmin, isEditor } from "@/lib/permissions";
 
 function ConfirmEmail({ email, onVerified }: { email: string; onVerified: () => void }) {
   const [msg, setMsg] = useState("");
@@ -50,25 +51,26 @@ function ConfirmEmail({ email, onVerified }: { email: string; onVerified: () => 
   );
 }
 
-export default function AdminGuard({ adminOnly = false, children }: { adminOnly?: boolean; children: ReactNode }) {
+/** need: "editor" = Master, Administrador ou Mídia; "admin" = Master ou Administrador. */
+export default function AdminGuard({ need, children }: { need?: "admin" | "editor"; children: ReactNode }) {
   const { user, profile, loading } = useAuth();
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
 
-  const blockedLeader = adminOnly && profile?.role !== "admin";
+  const blocked = !!need && !(need === "admin" ? isAdmin : isEditor)(profile);
 
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace("/login");
-    else if (profile && blockedLeader) router.replace("/admin");
-  }, [loading, user, profile, blockedLeader, router]);
+    else if (profile && blocked) router.replace("/admin");
+  }, [loading, user, profile, blocked, router]);
 
   if (loading) return <p className="p-6 text-center">Carregando...</p>;
   if (!user) return null;
   if (!user.emailVerified && !confirmed) {
     return <ConfirmEmail email={user.email ?? ""} onVerified={() => setConfirmed(true)} />;
   }
-  if (!profile) return <p className="p-6 text-center" role="alert">Sua conta não tem acesso ao painel.</p>;
-  if (blockedLeader) return null;
+  if (!profile || !profile.active) return <p className="p-6 text-center" role="alert">Sua conta não tem acesso ao painel.</p>;
+  if (blocked) return null;
   return <>{children}</>;
 }

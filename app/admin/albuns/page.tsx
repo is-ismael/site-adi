@@ -5,7 +5,7 @@ import AlbumManager from "@/components/AlbumManager";
 
 export default function AlbunsAdminPage() {
   return (
-    <AdminGuard adminOnly>
+    <AdminGuard need="editor">
       <AlbumManager />
     </AdminGuard>
   );

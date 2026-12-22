@@ -4,18 +4,19 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdminGuard from "@/components/AdminGuard";
 import { useAuth } from "@/components/AuthProvider";
 import {
-  cancelInvite,
   createInvite,
-  deletePasswordHelp,
+  excludeUser,
   friendlyError,
   listInvites,
   listPasswordHelp,
   listUsers,
   sendPasswordReset,
+  setItemState,
   updateUser,
 } from "@/lib/data";
+import { ROLE_LABEL, canEditUser, invitableRoles, isMaster } from "@/lib/permissions";
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
-import type { Department, Invite, PasswordHelp, Profile } from "@/lib/types";
+import type { Department, Invite, InviteRole, PasswordHelp, Profile, Role } from "@/lib/types";
 
 const input = "rounded-[10px] border border-line px-3";
 
@@ -34,16 +35,19 @@ function fmt(d: Date | null): string {
 }
 
 function Manager() {
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
+  const master = isMaster(profile);
+  const roles = invitableRoles(profile);
   const [items, setItems] = useState<Profile[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [helps, setHelps] = useState<PasswordHelp[]>([]);
   const [editUid, setEditUid] = useState<string | undefined>();
   const [name, setName] = useState("");
+  const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"admin" | "leader">("leader");
+  const [role, setRole] = useState<Role>("leader");
   const [department, setDepartment] = useState<Department | "">("");
-  const [invRole, setInvRole] = useState<"admin" | "leader">("leader");
+  const [invRole, setInvRole] = useState<InviteRole>("leader");
   const [invDept, setInvDept] = useState<Department | "">("");
   const [invDays, setInvDays] = useState(3);
   const [newLink, setNewLink] = useState("");
@@ -54,15 +58,16 @@ function Manager() {
   const editingSelf = !!editUid && editUid === user?.uid;
 
   const load = useCallback(async () => {
+    if (!profile) return;
     try {
-      const [u, i, h] = await Promise.all([listUsers(), listInvites(), listPasswordHelp()]);
+      const [u, i, h] = await Promise.all([listUsers(), listInvites(profile), listPasswordHelp()]);
       setItems(u);
       setInvites(i);
       setHelps(h);
     } catch (e) {
       setErr(friendlyError(e));
     }
-  }, []);
+  }, [profile]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -72,6 +77,7 @@ function Manager() {
   function reset() {
     setEditUid(undefined);
     setName("");
+    setNickname("");
     setEmail("");
     setRole("leader");
     setDepartment("");
@@ -80,6 +86,7 @@ function Manager() {
   function startEdit(p: Profile) {
     setEditUid(p.uid);
     setName(p.name);
+    setNickname(p.nickname);
     setEmail(p.email);
     setRole(p.role);
     setDepartment(p.department ?? "");
@@ -100,10 +107,11 @@ function Manager() {
     setBusy(true);
     try {
       const current = items.find((i) => i.uid === editUid);
-      await updateUser(editUid, { name, role, department: dept, active: current?.active ?? true });
+      await updateUser(editUid, { name, nickname, role, department: dept, active: current?.active ?? true });
       setMsg("Usuário atualizado.");
       reset();
       await load();
+      if (editingSelf) await refreshProfile();
     } catch (e2) {
       setErr(friendlyError(e2));
     }
@@ -145,11 +153,11 @@ function Manager() {
   }
 
   async function onCancelInvite(id: string) {
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+    if (!profile || !window.confirm("Cancelar este convite? O link deixa de funcionar.")) return;
     setMsg("");
     setErr("");
     try {
-      await cancelInvite(id);
+      await setItemState("invites", id, "hidden", profile);
       setMsg("Convite cancelado.");
       await load();
     } catch (e) {
@@ -158,12 +166,26 @@ function Manager() {
   }
 
   async function toggleActive(p: Profile) {
-    if (p.active && !window.confirm("Tem certeza que deseja excluir?")) return;
+    if (p.active && !window.confirm(`Desativar o acesso de ${p.name}? Dá para reativar depois.`)) return;
     setMsg("");
     setErr("");
     try {
-      await updateUser(p.uid, { name: p.name, role: p.role, department: p.department, active: !p.active });
-      setMsg(p.active ? "Acesso removido." : "Acesso reativado.");
+      await updateUser(p.uid, { name: p.name, nickname: p.nickname, role: p.role, department: p.department, active: !p.active });
+      setMsg(p.active ? "Acesso desativado." : "Acesso reativado.");
+      await load();
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  async function onExclude(p: Profile) {
+    if (!profile || !window.confirm(`Excluir ${p.name}? A conta perde o acesso e some das listas. O registro continua guardado no banco.`)) return;
+    setMsg("");
+    setErr("");
+    try {
+      await excludeUser(p.uid, profile);
+      if (editUid === p.uid) reset();
+      setMsg("Usuário excluído.");
       await load();
     } catch (e) {
       setErr(friendlyError(e));
@@ -182,11 +204,11 @@ function Manager() {
   }
 
   async function concludeHelp(id: string) {
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+    if (!profile || !window.confirm("Marcar este pedido de ajuda como concluído?")) return;
     setMsg("");
     setErr("");
     try {
-      await deletePasswordHelp(id);
+      await setItemState("passwordHelp", id, "hidden", profile);
       await load();
     } catch (e) {
       setErr(friendlyError(e));
@@ -203,9 +225,10 @@ function Manager() {
         <h2 className="text-xl font-bold">Gerar link de cadastro</h2>
         <div className="flex flex-col gap-1">
           <label htmlFor="iv-perfil" className="font-semibold">Perfil</label>
-          <select id="iv-perfil" value={invRole} onChange={(e) => setInvRole(e.target.value as "admin" | "leader")} className={input}>
-            <option value="leader">Líder</option>
-            <option value="admin">Administrador</option>
+          <select id="iv-perfil" value={invRole} onChange={(e) => setInvRole(e.target.value as InviteRole)} className={input}>
+            {roles.map((r) => (
+              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+            ))}
           </select>
         </div>
         {invRole === "leader" && (
@@ -247,7 +270,7 @@ function Manager() {
           <li key={i.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
               <p className="font-bold">
-                {i.role === "admin" ? "Administrador" : "Líder"}
+                {ROLE_LABEL[i.role]}
                 {i.department ? ` · ${deptLabel(i.department)}` : ""}
               </p>
               <p>Vale até {fmt(i.expiresAt)}</p>
@@ -289,16 +312,22 @@ function Manager() {
             <input id="us-nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={input} />
           </div>
           <div className="flex flex-col gap-1">
+            <label htmlFor="us-apelido" className="font-semibold">Apelido (opcional)</label>
+            <input id="us-apelido" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} aria-describedby="us-apelido-ajuda" className={input} />
+            <p id="us-apelido-ajuda" className="text-sm">Aparece nos registros do que a pessoa fizer, para identificá-la.</p>
+          </div>
+          <div className="flex flex-col gap-1">
             <label htmlFor="us-email" className="font-semibold">E-mail</label>
             <input id="us-email" type="email" disabled value={email} readOnly className={`${input} disabled:bg-gray-100`} />
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-perfil" className="font-semibold">Perfil</label>
-            <select id="us-perfil" value={role} disabled={editingSelf} onChange={(e) => setRole(e.target.value as "admin" | "leader")} className={`${input} disabled:bg-gray-100`}>
-              <option value="leader">Líder</option>
-              <option value="admin">Administrador</option>
+            <select id="us-perfil" value={role} disabled={editingSelf || !master} onChange={(e) => setRole(e.target.value as Role)} className={`${input} disabled:bg-gray-100`}>
+              {(editingSelf ? [role] : roles).map((r) => (
+                <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+              ))}
             </select>
-            {editingSelf && <p className="text-sm">Você não pode tirar de si o papel de Administrador.</p>}
+            {editingSelf && <p className="text-sm">Você pode mudar o seu nome, mas não o seu cargo.</p>}
           </div>
           {role === "leader" && (
             <div className="flex flex-col gap-1">
@@ -322,21 +351,29 @@ function Manager() {
           <li key={p.uid} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
               <p className="font-bold">{p.name}{!p.active && " (sem acesso)"}</p>
+              {p.nickname && <p>Apelido: <strong>{p.nickname}</strong></p>}
               <p className="break-all">{p.email}</p>
-              <p>
-                {p.role === "admin" ? "Administrador" : "Líder"}
+              <p className={p.role === "master" ? "text-gray-500" : ""}>
+                {ROLE_LABEL[p.role]}
                 {p.department ? ` · ${deptLabel(p.department)}` : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
-              <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
-              {p.uid !== user?.uid &&
-                (p.active ? (
-                  <button type="button" onClick={() => toggleActive(p)} className="btn-danger">Remover acesso</button>
-                ) : (
-                  <button type="button" onClick={() => toggleActive(p)} className="btn-primary">Reativar</button>
-                ))}
+              {canEditUser(profile, p) && (
+                <>
+                  <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
+                  <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  {p.uid !== user?.uid &&
+                    (p.active ? (
+                      <button type="button" onClick={() => toggleActive(p)} className="btn-secondary">Desativar acesso</button>
+                    ) : (
+                      <button type="button" onClick={() => toggleActive(p)} className="btn-primary">Reativar</button>
+                    ))}
+                  {master && p.uid !== user?.uid && (
+                    <button type="button" onClick={() => onExclude(p)} className="btn-danger">Excluir</button>
+                  )}
+                </>
+              )}
             </div>
           </li>
         ))}
@@ -348,7 +385,7 @@ function Manager() {
 
 export default function UsuariosAdminPage() {
   return (
-    <AdminGuard adminOnly>
+    <AdminGuard need="admin">
       <Manager />
     </AdminGuard>
   );

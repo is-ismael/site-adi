@@ -25,7 +25,9 @@ async function list(collection) {
 
 const years = new Map((await list("calendar")).map((d) => [d.name.split("/").pop(), {}]));
 for (const d of await list("events")) {
-  const fields = Object.fromEntries(Object.entries(d.fields).filter(([k]) => k !== "updatedBy" && k !== "updatedAt"));
+  if (d.fields.state?.stringValue) continue; // oculto ou excluído não aparece no calendário
+  const semResumo = ["updatedBy", "updatedAt", "state", "stateByName", "stateAt"];
+  const fields = Object.fromEntries(Object.entries(d.fields).filter(([k]) => !semResumo.includes(k)));
   const year = fields.date.stringValue.slice(0, 4);
   if (!years.has(year)) years.set(year, {});
   years.get(year)[d.name.split("/").pop()] = { mapValue: { fields } };
