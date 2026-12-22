@@ -322,7 +322,7 @@ function Manager() {
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-perfil" className="font-semibold">Perfil</label>
-            <select id="us-perfil" value={role} disabled={editingSelf || !master} onChange={(e) => setRole(e.target.value as Role)} className={`${input} disabled:bg-gray-100`}>
+            <select id="us-perfil" value={role} disabled={editingSelf} onChange={(e) => setRole(e.target.value as Role)} className={`${input} disabled:bg-gray-100`}>
               {(editingSelf ? [role] : roles).map((r) => (
                 <option key={r} value={r}>{ROLE_LABEL[r]}</option>
               ))}

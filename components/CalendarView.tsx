@@ -5,6 +5,7 @@ import { useAuth } from "./AuthProvider";
 import EventCard from "./EventCard";
 import EventDetails from "./EventDetails";
 import EventForm from "./EventForm";
+import FilterChooser from "./FilterChooser";
 import MonthEventList from "./MonthEventList";
 import { friendlyError, listEventsByYear, listHiddenEvents } from "@/lib/data";
 import { canManageDepartment } from "@/lib/permissions";
@@ -24,6 +25,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export default function CalendarView() {
   const { profile } = useAuth();
   const [filter, setFilter] = useState<Filter>("Todos");
+  const [choosing, setChoosing] = useState(false);
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [hidden, setHidden] = useState<EventItem[]>([]);
   const [error, setError] = useState("");
@@ -63,6 +65,26 @@ export default function CalendarView() {
     setRange({ start: MIN_MONTH + Math.floor((s - MIN_MONTH) / 2) * 2, end: Math.min(mx, c + 3) });
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // No celular, ao abrir o calendário, a pessoa escolhe o grupo (com tudo junto fica muita informação).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.matchMedia("(max-width: 767px), (pointer: coarse) and (max-height: 500px)").matches) setChoosing(true);
+  }, []);
+
+  function pick(f: Filter) {
+    setFilter(f);
+    setChoosing(false);
+    // Volta ao começo do mês atual (as linhas mudam de altura) e deixa o botão escolhido à vista.
+    requestAnimationFrame(() => {
+      scrollToCurrent(false);
+      const group = groupRef.current;
+      const active = group?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!group || !active) return;
+      const delta = active.getBoundingClientRect().left - group.getBoundingClientRect().left;
+      group.scrollLeft += delta - (group.clientWidth - active.offsetWidth) / 2;
+    });
+  }
 
   const load = useCallback(async () => {
     setError("");
@@ -437,6 +459,8 @@ export default function CalendarView() {
           <div ref={bottomRef} aria-hidden="true" className="h-px" />
         </div>
       )}
+
+      <FilterChooser open={choosing} onPick={pick} onClose={() => setChoosing(false)} />
 
       <EventDetails
         event={selected}

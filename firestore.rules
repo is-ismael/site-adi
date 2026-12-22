@@ -257,7 +257,7 @@ service cloud.firestore {
                 && request.resource.data.get('invite', null) is string
                 && validInviteUse(request.resource.data.invite, request.resource.data, uid)));
 
-      // Administrador gerencia só Líderes; Master gerencia todos. O cargo de Master ninguém muda (RN11).
+      // Administrador gerencia só Líderes e Mídia; Master gerencia todos. O cargo de Master ninguém muda (RN11).
       allow update: if validUserFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nickname', 'role', 'department', 'active', 'state', 'stateByName', 'stateAt'])
         && stateChangeOk()
@@ -268,15 +268,15 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nickname']))
           || (isMaster() && request.auth.uid != uid
               && resource.data.role != 'master' && request.resource.data.role != 'master')
-          || (isAdmin() && resource.data.role == 'leader' && request.resource.data.role == 'leader'));
+          || (isAdmin() && resource.data.role in ['leader', 'media'] && request.resource.data.role in ['leader', 'media']));
 
       allow delete: if false;
     }
 
     match /invites/{id} {
       allow get: if true;
-      allow list: if isMaster() || (isAdmin() && resource.data.role == 'leader');
-      allow create: if (isMaster() || (isAdmin() && request.resource.data.role == 'leader'))
+      allow list: if isMaster() || (isAdmin() && resource.data.role in ['leader', 'media']);
+      allow create: if (isMaster() || (isAdmin() && request.resource.data.role in ['leader', 'media']))
         && request.resource.data.keys().hasOnly(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
         && request.resource.data.keys().hasAll(['role', 'department', 'expiresAt', 'createdBy', 'createdAt', 'used', 'usedBy', 'usedAt'])
         && ((request.resource.data.role in ['admin', 'media'] && request.resource.data.department == null)
@@ -292,7 +292,7 @@ service cloud.firestore {
         && request.resource.data.usedAt == null;
       // Quem se cadastra marca o convite como usado, uma vez, antes de vencer, no mesmo lote do users/{uid}.
       // Cancelar convite: marca como oculto.
-      allow update: if (isMaster() || (isAdmin() && resource.data.role == 'leader')) && onlyState();
+      allow update: if (isMaster() || (isAdmin() && resource.data.role in ['leader', 'media'])) && onlyState();
       allow update: if signedIn()
         && resource.data.used == false
         && stateOf(resource.data) == ''

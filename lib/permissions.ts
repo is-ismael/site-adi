@@ -29,12 +29,12 @@ export function canManageDepartment(p: Profile | null | undefined, dept: EventDe
 /** Cargos que a pessoa pode convidar. */
 export function invitableRoles(p: Profile | null | undefined): InviteRole[] {
   if (isMaster(p)) return ["leader", "media", "admin"];
-  return isAdmin(p) ? ["leader"] : [];
+  return isAdmin(p) ? ["leader", "media"] : [];
 }
 
-/** Master edita todos (menos o cargo de Master); Administrador edita líderes e o próprio nome. */
+/** Master edita todos (menos o cargo de Master); Administrador edita Líder, Mídia e o próprio nome. */
 export function canEditUser(me: Profile | null | undefined, target: Profile): boolean {
   if (!me || !isAdmin(me)) return false;
   if (me.uid === target.uid) return true;
-  return isMaster(me) ? target.role !== "master" : target.role === "leader";
+  return isMaster(me) ? target.role !== "master" : target.role === "leader" || target.role === "media";
 }

@@ -730,8 +730,8 @@ export async function createInvite(v: {
 }
 
 export async function listInvites(profile: Profile): Promise<Invite[]> {
-  // Administrador só pode ver convites de Líder (regra), então a consulta já pede só esses.
-  const only = !isMaster(profile) && isAdmin(profile) ? [where("role", "==", "leader")] : [];
+  // Administrador não vê convites de Administrador (regra), então a consulta já pede só os outros.
+  const only = !isMaster(profile) && isAdmin(profile) ? [where("role", "in", ["leader", "media"])] : [];
   const snap = await getDocs(query(collection(getDb(), "invites"), where("used", "==", false), ...only));
   return snap.docs
     .map((d) => toInvite(d.id, d.data()))

@@ -9,9 +9,10 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   hint?: string;
+  center?: boolean; // no centro da tela também no celular (o padrão é subir de baixo)
 }
 
-export default function Modal({ open, title, onClose, children, footer, hint }: ModalProps) {
+export default function Modal({ open, title, onClose, children, footer, hint, center = false }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -43,7 +44,7 @@ export default function Modal({ open, title, onClose, children, footer, hint }: 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
+    <div className={`fixed inset-0 z-50 flex justify-center lg:items-center ${center ? "items-center p-4" : "items-end"}`}>
       <div className="absolute inset-0 bg-navy/60" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
@@ -51,7 +52,7 @@ export default function Modal({ open, title, onClose, children, footer, hint }: 
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="anim-modal relative flex max-h-[90vh] w-full flex-col rounded-t-2xl bg-surface shadow-2xl outline-none lg:max-w-lg lg:rounded-2xl"
+        className={`anim-modal relative flex max-h-[90vh] w-full flex-col bg-surface shadow-2xl outline-none lg:max-w-lg lg:rounded-2xl ${center ? "max-w-md rounded-2xl" : "rounded-t-2xl"}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <h2 id={titleId} className="text-xl font-bold text-navy">
