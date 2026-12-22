@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { friendlyError, requestPasswordHelp, sendPasswordReset, signIn } from "@/lib/data";
 import PasswordInput from "@/components/PasswordInput";
+import { useAuth } from "@/components/AuthProvider";
+import { EMAIL_KEY, EXPIRED_KEY, readStored } from "@/lib/session";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -14,6 +17,17 @@ export default function LoginForm() {
   const [info, setInfo] = useState("");
   const [mode, setMode] = useState<"login" | "email" | "ajuda">("login");
   const [message, setMessage] = useState("");
+  const { loading } = useAuth();
+
+  // Lido depois de montar (o HTML é estático) e depois de o acesso vencido ser encerrado.
+  useEffect(() => {
+    if (loading) return;
+    const saved = readStored(EMAIL_KEY);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (saved) setEmail((v) => v || saved);
+    if (readStored(EXPIRED_KEY)) setInfo("Por segurança, o acesso vale por 12 horas. Digite sua senha para continuar.");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [loading]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -90,17 +104,16 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="card mx-auto flex max-w-md flex-col gap-4 p-6">
-      <h1 className="text-2xl font-bold">Login</h1>
-      <p className="flex items-center gap-3 rounded-[10px] border border-blue-200 bg-blue-50 p-3 text-slate-900">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-brand">
-          <rect x="4" y="11" width="16" height="10" rx="2" />
-          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </svg>
-        <span>
-          <strong className="block">Área de acesso para líderes</strong>
-          <span className="text-sm">Para ver o calendário e os avisos não é preciso entrar.</span>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-brand">
+          <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9" cy="8" r="4" />
+            <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4.5a4 4 0 0 1 0 7M18 14.5a6 6 0 0 1 4 5.5v1" />
+          </svg>
         </span>
-      </p>
+        <h1 className="text-3xl font-bold leading-tight">Área de acesso para líderes</h1>
+        <p className="text-base text-slate-600">Que bom ter você aqui! Entre para cuidar do calendário e dos avisos.</p>
+      </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="login-email" className="font-semibold">E-mail</label>
         <input
@@ -129,6 +142,14 @@ export default function LoginForm() {
       <button type="button" onClick={() => { setMode("email"); setError(""); setInfo(""); }} className="min-h-11 text-brand underline">
         Esqueci minha senha
       </button>
+      <div className="flex flex-col items-center gap-3 border-t border-line pt-4 text-center">
+        <p className="text-base text-slate-700">Está nos visitando? Fique à vontade, não precisa entrar:</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href="/calendario" className="btn-secondary">Calendário</Link>
+          <Link href="/congregacoes" className="btn-secondary">Congregações</Link>
+          <Link href="/pedidos" className="btn-secondary">Pedidos de oração</Link>
+        </div>
+      </div>
     </form>
   );
 }

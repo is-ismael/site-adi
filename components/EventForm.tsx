@@ -78,7 +78,10 @@ function FormBody({ event, onClose, onSaved }: Props) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user) {
+      setError("Seu acesso expirou. Entre novamente para salvar.");
+      return;
+    }
     const t = title.trim();
     const l = (usingOther ? otherText : place).trim();
     const d = description.trim();
