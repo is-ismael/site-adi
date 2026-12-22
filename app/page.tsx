@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { asset } from "@/lib/asset";
+import { ICONS } from "@/lib/menu";
 import { listPhotos } from "@/lib/photos";
 import HeroSlideshow from "@/components/HeroSlideshow";
 import PhotoMarquee from "@/components/PhotoMarquee";
@@ -8,10 +9,10 @@ import NoticeBoard from "@/components/NoticeBoard";
 import LiveSection from "@/components/LiveSection";
 
 const cards = [
-  { n: 1, title: "Calendário", desc: "Veja os eventos de cada dia do ano e filtre por departamento.", href: "/calendario" },
-  { n: 2, title: "Congregações", desc: "Encontre o endereço de cada congregação e o nome do pastor local.", href: "/congregacoes" },
-  { n: 3, title: "Pedidos de oração", desc: "Envie seu pedido anônimo de forma simples e segura.", href: "/pedidos" },
-  { n: 4, title: "Dízimos e ofertas", desc: "Copie a chave PIX e consulte os dados bancários para contribuição.", href: "/ofertas" },
+  { title: "Calendário", desc: "Cultos e eventos de cada dia", href: "/calendario", icon: ICONS.calendario, bg: "#DBEAFE", cor: "#1D4ED8" },
+  { title: "Congregações", desc: "A igreja mais perto de você", href: "/congregacoes", icon: ICONS.congregacoes, bg: "#DCFCE7", cor: "#15803D" },
+  { title: "Pedidos de oração", desc: "Envie seu pedido anônimo", href: "/pedidos", icon: ICONS.pedidos, bg: "#EDE9FE", cor: "#6D28D9" },
+  { title: "Dízimos e ofertas", desc: "Chave PIX e dados bancários", href: "/ofertas", icon: ICONS.ofertas, bg: "#FEF3C7", cor: "#B45309" },
 ];
 
 export default function HomePage() {
@@ -76,18 +77,26 @@ export default function HomePage() {
       </div>
 
       <div className="mx-auto max-w-5xl px-4 pt-12">
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2" aria-label="Acesso rápido">
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Acesso rápido">
           {cards.map((c, i) => (
-            <article key={c.n} data-reveal style={{ "--d": `${i * 120}ms` } as React.CSSProperties} className="reveal home-card card flex flex-col gap-3 p-6">
-              <span className="home-card-num" aria-hidden="true">
-                {c.n}
+            <Link
+              key={c.href}
+              href={c.href}
+              data-reveal
+              style={{ "--d": `${i * 120}ms` } as React.CSSProperties}
+              className="reveal home-card card flex min-w-0 flex-col items-center gap-2 p-4 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              <span className="flex h-14 w-14 items-center justify-center rounded-full" style={{ backgroundColor: c.bg, color: c.cor }}>
+                <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={c.icon} />
+                </svg>
               </span>
-              <h2 className="text-xl font-bold">{c.title}</h2>
-              <p className="flex-1 text-base">{c.desc}</p>
-              <Link href={c.href} className="btn-secondary self-start">
-                Acessar
-              </Link>
-            </article>
+              <h2 className="text-base font-bold leading-tight sm:text-lg">{c.title}</h2>
+              <p className="text-sm leading-snug text-slate-600">{c.desc}</p>
+              <span aria-hidden="true" className="mt-auto pt-1 text-sm font-bold text-brand">
+                Acessar →
+              </span>
+            </Link>
           ))}
         </section>
       </div>
