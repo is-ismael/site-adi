@@ -55,14 +55,14 @@ export default function LoginForm() {
     try {
       if (mode === "email") {
         await sendPasswordReset(email);
-        setInfo("Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.");
+        setInfo("Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Se não chegar em alguns minutos, olhe a caixa de spam (lixo eletrônico).");
       } else {
         await requestPasswordHelp(email, message);
         setInfo("Pedido enviado. O administrador vai entrar em contato.");
         setMessage("");
       }
     } catch (err) {
-      if (mode === "email") setInfo("Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.");
+      if (mode === "email") setInfo("Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Se não chegar em alguns minutos, olhe a caixa de spam (lixo eletrônico).");
       else setError(friendlyError(err));
     }
     setBusy(false);

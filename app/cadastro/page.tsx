@@ -69,7 +69,7 @@ function CadastroForm() {
       {status === "ok" && doneEmail && (
         <>
           <p role="status" className="font-semibold text-green-700">
-            Conta criada! Enviamos um link para {doneEmail}. Clique nele para ativar seu acesso.
+            Conta criada! Enviamos um link para {doneEmail}. Clique nele para ativar seu acesso. Se não encontrar, olhe a caixa de spam (lixo eletrônico).
           </p>
           <button type="button" onClick={() => router.push("/admin")} className="btn-primary">Ir para o painel</button>
         </>

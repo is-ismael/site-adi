@@ -16,7 +16,9 @@ import type { EventDepartment, EventItem } from "@/lib/types";
 type Filter = "Todos" | EventDepartment;
 
 // "Sede" reúne os eventos do departamento e os marcados para aparecer nele.
-const inFilter = (ev: EventItem, f: Filter) => f === "Todos" || ev.department === f || (f === "SEDE" && ev.sede);
+// Um culto com a sigla no nome ("Culto da UMADI") também aparece no filtro do grupo; a cor não muda.
+const inFilter = (ev: EventItem, f: Filter) =>
+  f === "Todos" || ev.department === f || (f === "SEDE" && ev.sede) || (ev.title.startsWith("Culto") && ev.title.split(" ").includes(f));
 
 const MIN_MONTH = 2026 * 12; // janeiro de 2026
 const STEP = 4; // meses acrescentados a cada vez (par: mantém ímpares à esquerda no desktop)

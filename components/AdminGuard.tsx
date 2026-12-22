@@ -42,6 +42,7 @@ function ConfirmEmail({ email, onVerified }: { email: string; onVerified: () => 
       <div className="card mx-auto flex max-w-md flex-col gap-4 p-6">
         <h1 className="text-2xl font-bold">Confirme seu e-mail</h1>
         <p>Enviamos um link para <strong className="break-all">{email}</strong>. Clique nele para ativar seu acesso.</p>
+        <p className="text-sm">Não achou? Olhe a caixa de spam (lixo eletrônico) e marque a mensagem como &quot;Não é spam&quot;. O remetente é noreply@adi-missao-site.firebaseapp.com.</p>
         {msg && <p role="status" className="font-semibold text-green-700">{msg}</p>}
         {err && <p role="alert" className="font-semibold text-red-700">{err}</p>}
         <button type="button" onClick={resend} disabled={busy} className="btn-secondary disabled:opacity-60">Reenviar e-mail</button>

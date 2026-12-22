@@ -3,6 +3,9 @@ import {
   confirmPasswordReset,
   verifyPasswordResetCode,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -604,6 +607,21 @@ export async function excludeUser(uid: string, profile: Profile): Promise<void> 
 
 export async function sendPasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(authClient(), email.trim());
+}
+
+/** Troca a senha de quem está logado, sem precisar de e-mail. */
+export async function changeMyPassword(current: string, next: string): Promise<void> {
+  checkPassword(next);
+  const user = authClient().currentUser;
+  if (!user?.email) throw new UserMessageError("Faça login novamente.");
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+  } catch (e) {
+    const code = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+    if (code === "auth/wrong-password" || code === "auth/invalid-credential") throw new UserMessageError("A senha atual não confere.");
+    throw e;
+  }
+  await updatePassword(user, next);
 }
 
 export async function signIn(email: string, password: string): Promise<void> {

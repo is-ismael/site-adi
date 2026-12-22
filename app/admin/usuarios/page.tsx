@@ -197,7 +197,7 @@ function Manager() {
     setErr("");
     try {
       await sendPasswordReset(address);
-      setMsg("Link de nova senha enviado.");
+      setMsg("Link de nova senha enviado. Avise a pessoa para olhar também a caixa de spam.");
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -362,7 +362,9 @@ function Manager() {
               {canEditUser(profile, p) && (
                 <>
                   <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
-                  <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  {p.uid !== user?.uid && (
+                    <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  )}
                   {p.uid !== user?.uid &&
                     (p.active ? (
                       <button type="button" onClick={() => toggleActive(p)} className="btn-secondary">Desativar acesso</button>
