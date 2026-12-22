@@ -10,13 +10,13 @@ const ITAJUBA: [number, number] = [-22.4256, -45.4528];
 // Pino das igrejas: chama e "ADI" (a ponta marca o local).
 const PIN_HTML =
   '<svg width="36" height="48" viewBox="44 22 52 70" aria-hidden="true" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))">' +
-  '<path d="M70 90C60 74 46 66 46 48a24 24 0 1 1 48 0c0 18-14 26-24 42z" fill="#112838" stroke="#dc9b14" stroke-width="3"/>' +
-  '<path d="M71 29c1 5 7 7 7 12a8 8 0 0 1-16 0c0-3 1-5 3-6 0 2 1 3 2 4-1-4 1-8 4-10z" fill="#dc9b14"/>' +
+  '<path d="M70 90C60 74 46 66 46 48a24 24 0 1 1 48 0c0 18-14 26-24 42z" fill="#1d4ed8" stroke="#fff" stroke-width="3"/>' +
+  '<path d="M71 29c1 5 7 7 7 12a8 8 0 0 1-16 0c0-3 1-5 3-6 0 2 1 3 2 4-1-4 1-8 4-10z" fill="#ffc53d"/>' +
   '<text x="70" y="62" text-anchor="middle" font-size="14" font-weight="800" font-family="sans-serif" fill="#fff">ADI</text></svg>';
-// "Você está aqui": pino azul com uma pessoa (a ponta do pino marca o local).
+// "Você está aqui": pino laranja com uma pessoa (a ponta do pino marca o local).
 const USER_HTML =
   '<svg width="40" height="55" viewBox="50 25 40 55" aria-hidden="true" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))">' +
-  '<path d="M70 78C62 66 52 58 52 45a18 18 0 1 1 36 0c0 13-10 21-18 33z" fill="#2563eb" stroke="#fff" stroke-width="3"/>' +
+  '<path d="M70 78C62 66 52 58 52 45a18 18 0 1 1 36 0c0 13-10 21-18 33z" fill="#ea580c" stroke="#fff" stroke-width="3"/>' +
   '<circle cx="70" cy="39" r="4.5" fill="#fff"/><path d="M62 53c0-12 16-12 16 0z" fill="#fff"/></svg>';
 
 function escapeHtml(s: string): string {
