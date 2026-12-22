@@ -22,7 +22,7 @@ function Status({ ok, error }: { ok: string; error: string }) {
 
 function Profile() {
   const { profile, refreshProfile } = useAuth();
-  const [nickname, setNickname] = useState(profile?.nickname ?? "");
+  const [nickname, setNickname] = useState(profile?.nickname || profile?.name || "");
   const [nickMsg, setNickMsg] = useState({ ok: "", error: "" });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -37,7 +37,9 @@ function Profile() {
     setNickMsg({ ok: "", error: "" });
     setBusy(true);
     try {
-      await updateMyNickname(profile!.uid, nickname);
+      const igualAoNome = nickname.trim() === "" || nickname.trim() === profile!.name.trim();
+      await updateMyNickname(profile!.uid, igualAoNome ? "" : nickname);
+      if (igualAoNome) setNickname(profile!.name);
       await refreshProfile();
       setNickMsg({ ok: "Apelido salvo.", error: "" });
     } catch (err) {
@@ -81,7 +83,7 @@ function Profile() {
       <form onSubmit={saveNickname} className="card flex flex-col gap-2 p-5">
         <label htmlFor="apelido" className="text-xl font-bold">Apelido</label>
         <p id="apelido-ajuda" className="text-sm">
-          É o que aparece quando você marca um pedido como lido, oculta ou cria algo. Sem apelido, aparece o seu nome.
+          É o que aparece quando você marca um pedido como lido, oculta ou cria algo. Começa igual ao seu nome; troque se quiser algo que identifique melhor você.
         </p>
         <input id="apelido" aria-describedby="apelido-ajuda" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} className={input} />
         <button type="submit" disabled={busy} className="btn-primary self-start disabled:opacity-60">Salvar apelido</button>

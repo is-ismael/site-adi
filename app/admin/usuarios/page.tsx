@@ -86,7 +86,7 @@ function Manager() {
   function startEdit(p: Profile) {
     setEditUid(p.uid);
     setName(p.name);
-    setNickname(p.nickname);
+    setNickname(p.nickname || p.name);
     setEmail(p.email);
     setRole(p.role);
     setDepartment(p.department ?? "");
@@ -107,7 +107,7 @@ function Manager() {
     setBusy(true);
     try {
       const current = items.find((i) => i.uid === editUid);
-      await updateUser(editUid, { name, nickname, role, department: dept, active: current?.active ?? true });
+      await updateUser(editUid, { name, nickname: nickname.trim() === name.trim() ? "" : nickname, role, department: dept, active: current?.active ?? true });
       setMsg("Usuário atualizado.");
       reset();
       await load();
@@ -309,12 +309,12 @@ function Manager() {
           <h3 className="text-lg font-bold">Editar usuário</h3>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-nome" className="font-semibold">Nome</label>
-            <input id="us-nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={input} />
+            <input id="us-nome" required maxLength={80} value={name} onChange={(e) => { if (nickname === name) setNickname(e.target.value); setName(e.target.value); }} className={input} />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="us-apelido" className="font-semibold">Apelido (opcional)</label>
+            <label htmlFor="us-apelido" className="font-semibold">Apelido</label>
             <input id="us-apelido" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} aria-describedby="us-apelido-ajuda" className={input} />
-            <p id="us-apelido-ajuda" className="text-sm">Aparece nos registros do que a pessoa fizer, para identificá-la.</p>
+            <p id="us-apelido-ajuda" className="text-sm">Começa igual ao nome. Aparece nos registros do que a pessoa fizer, para identificá-la.</p>
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="us-email" className="font-semibold">E-mail</label>
