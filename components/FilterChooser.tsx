@@ -41,9 +41,8 @@ export default function FilterChooser({
             </button>
           );
         })}
-        <button type="button" onClick={() => onPick("Todos")} className={`${btn} col-span-2 min-h-16 border-[#2563EB] bg-white`}>
-          <span className="text-xl font-bold text-[#2563EB]">Todos</span>
-          <span className="text-sm">Ver tudo junto</span>
+        <button type="button" onClick={() => onPick("Todos")} className="col-span-2 min-h-11 justify-self-center px-6 text-sm text-slate-500 underline focus-visible:outline-2 focus-visible:outline-blue-600">
+          Todos (ver tudo junto)
         </button>
       </div>
     </Modal>
