@@ -7,8 +7,12 @@ import type { Congregation } from "../lib/types";
 
 const ITAJUBA: [number, number] = [-22.4256, -45.4528];
 
+// Pino das igrejas: chama e "ADI" (a ponta marca o local).
 const PIN_HTML =
-  '<div style="width:28px;height:28px;background:#dc9b14;border:3px solid #112838;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.4)"></div>';
+  '<svg width="36" height="48" viewBox="44 22 52 70" aria-hidden="true" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))">' +
+  '<path d="M70 90C60 74 46 66 46 48a24 24 0 1 1 48 0c0 18-14 26-24 42z" fill="#112838" stroke="#dc9b14" stroke-width="3"/>' +
+  '<path d="M71 29c1 5 7 7 7 12a8 8 0 0 1-16 0c0-3 1-5 3-6 0 2 1 3 2 4-1-4 1-8 4-10z" fill="#dc9b14"/>' +
+  '<text x="70" y="62" text-anchor="middle" font-size="14" font-weight="800" font-family="sans-serif" fill="#fff">ADI</text></svg>';
 // "Você está aqui": pino azul com uma pessoa (a ponta do pino marca o local).
 const USER_HTML =
   '<svg width="40" height="55" viewBox="50 25 40 55" aria-hidden="true" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))">' +
@@ -86,7 +90,7 @@ const CongregationMap = forwardRef<CongregationMapHandle, Props>(function Congre
       if (c.lat === null || c.lng === null) continue;
       const m = L.marker([c.lat, c.lng], {
         title: c.name,
-        icon: L.divIcon({ html: PIN_HTML, className: "", iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -28] }),
+        icon: L.divIcon({ html: PIN_HTML, className: "", iconSize: [36, 48], iconAnchor: [18, 47], popupAnchor: [0, -44] }),
       }).addTo(map);
       m.bindPopup(popupHtml(c));
       markersRef.current.set(c.id, m);

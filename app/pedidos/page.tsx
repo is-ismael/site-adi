@@ -4,7 +4,7 @@ import { ICONS } from "../../lib/menu";
 
 const GARANTIAS = [
   { text: "Anônimo: não pedimos seu nome", icon: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" },
-  { text: "Só a administração do site lê", icon: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4" },
+  { text: "Apenas presbíteros e pastores leem", icon: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4" },
   { text: "Vamos orar por você", icon: "M12 20.5c-6-4-9-7.5-9-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 9 2.2c0 3.8-3 7.3-9 11.3z" },
 ];
 

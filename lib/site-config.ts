@@ -9,5 +9,5 @@ export const siteConfig = {
   // Horários da transmissão ao vivo
   live: { url: "https://www.youtube.com/@adi.missao", schedule: "Terças às 19h30, quintas às 19h15 e domingos às 18h30" },
   // Valores de exemplo: substituir pelos dados reais (ESPECIFICACAO §2.4)
-  pix: { key: "21.042.510/0001-00", beneficiary: "Assembleia de Deus de Itajubá - Missão" },
+  pix: { key: "21.042.510/0001-00", beneficiary: "Igreja Evangelica Assembleia De Deus De Itajubamg" }, // nome como aparece no banco
 };
