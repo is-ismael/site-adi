@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { friendlyError, requestPasswordHelp, sendPasswordReset, signIn } from "@/lib/data";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuth } from "@/components/AuthProvider";
 import { EMAIL_KEY, EXPIRED_KEY, readStored } from "@/lib/session";
+import { SHOW_MENU_EVENT } from "@/lib/menu";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -143,12 +143,16 @@ export default function LoginForm() {
         Esqueci minha senha
       </button>
       <div className="flex flex-col items-center gap-3 border-t border-line pt-4 text-center">
-        <p className="text-base text-slate-700">Está nos visitando? Fique à vontade, não precisa entrar:</p>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Link href="/calendario" className="btn-secondary">Calendário</Link>
-          <Link href="/congregacoes" className="btn-secondary">Congregações</Link>
-          <Link href="/pedidos" className="btn-secondary">Pedidos de oração</Link>
-        </div>
+        <p className="text-base text-slate-700">
+          Está nos visitando? Não precisa entrar: o calendário, as congregações e os pedidos de oração estão no menu, no alto da página.
+        </p>
+        <button type="button" onClick={() => window.dispatchEvent(new Event(SHOW_MENU_EVENT))} className="btn-secondary gap-2">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <span className="min-[900px]:hidden">Abrir o menu</span>
+          <span className="hidden min-[900px]:inline">Ver onde fica o menu</span>
+        </button>
       </div>
     </form>
   );

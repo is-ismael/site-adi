@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { signOutUser, useAuth } from "@/components/AuthProvider";
 import SocialLinks from "@/components/SocialLinks";
 import { asset } from "@/lib/asset";
+import { SHOW_MENU_EVENT } from "@/lib/menu";
 import { siteConfig } from "@/lib/site-config";
 
 const MENU = [
@@ -35,6 +36,7 @@ export default function Header() {
 
   const [open, setOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
+  const [destaque, setDestaque] = useState(false); // realça o menu no computador
   const btnRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const authRef = useRef<HTMLDivElement>(null);
@@ -66,6 +68,26 @@ export default function Header() {
       document.removeEventListener("pointerdown", onDown);
     };
   }, [open]);
+
+  // Celular: abre o menu. Computador (menu sempre visível): realça por alguns segundos.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function onShow() {
+      if (window.matchMedia("(min-width: 900px)").matches) {
+        clearTimeout(timer);
+        setDestaque(true);
+        timer = setTimeout(() => setDestaque(false), 3000);
+      } else {
+        setOpen(true);
+        btnRef.current?.focus();
+      }
+    }
+    window.addEventListener(SHOW_MENU_EVENT, onShow);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(SHOW_MENU_EVENT, onShow);
+    };
+  }, []);
 
   async function handleSignOut() {
     setOpen(false);
@@ -138,7 +160,7 @@ export default function Header() {
           aria-label="Navegação principal"
           className={`order-last w-full bg-navy px-2 pt-2 min-[900px]:order-none min-[900px]:block min-[900px]:w-auto min-[900px]:bg-transparent min-[900px]:p-0 ${
             open ? "block" : "hidden"
-          } ${navPanelTransition}`}
+          } ${destaque ? "menu-destaque" : ""} ${navPanelTransition}`}
         >
           <ul className="flex flex-col gap-1 pb-2 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-center min-[900px]:pb-0">
             {MENU.map((item) => {
