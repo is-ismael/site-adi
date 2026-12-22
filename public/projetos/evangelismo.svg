@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3b3"/><stop offset="1" stop-color="#ffb877"/></linearGradient></defs>
+  <rect width="800" height="500" fill="url(#c)"/>
+  <circle cx="400" cy="215" r="90" fill="#fff3d1"/>
+  <g stroke="#fff3d1" stroke-width="12" stroke-linecap="round"><path d="M400 90V45M290 130l-34-34M510 130l34-34M250 220h-50M550 220h50"/></g>
+  <path d="M0 330C150 240 270 250 400 300s260 30 400-40v240H0z" fill="#e58a4e"/>
+  <g fill="#fff"><path d="M95 300v-45l35-28 35 28v45z"/><path d="M190 318v-36l28-23 28 23v36z"/><path d="M600 300v-42l32-27 32 27v42z"/><path d="M690 285v-34l26-22 26 22v34z"/></g>
+  <g fill="#c2410c"><path d="M88 258l42-36 42 36-8 8-34-29-34 29z"/><path d="M184 285l34-29 34 29-7 7-27-23-27 23z"/><path d="M593 261l39-34 39 34-7 8-32-28-32 28z"/><path d="M684 254l32-28 32 28-6 7-26-22-26 22z"/><rect x="118" y="270" width="24" height="30"/><rect x="620" y="270" width="24" height="30"/></g>
+  <path d="M0 400c160-60 300-30 400-10s250 10 400-40v150H0z" fill="#b9541f"/>
+  <path d="M400 370c-60-32-140-36-200-14v96c60-22 140-18 200 14 60-32 140-36 200-14v-96c-60-22-140-18-200 14z" fill="#7c2d12"/>
+  <path d="M400 362c-55-32-128-36-185-16v90c57-20 130-16 185 16z" fill="#fffdf7"/>
+  <path d="M400 362c55-32 128-36 185-16v90c-57-20-130-16-185 16z" fill="#fff7e6"/>
+  <g stroke="#d6b88a" stroke-width="6" stroke-linecap="round" fill="none"><path d="M240 368c40-10 95-8 135 10M240 392c40-10 95-8 135 10M240 416c40-10 95-8 135 10M560 368c-40-10-95-8-135 10M560 392c-40-10-95-8-135 10M560 416c-40-10-95-8-135 10"/></g>
+  <path d="M400 362v90" stroke="#d6b88a" stroke-width="4"/>
+</svg>

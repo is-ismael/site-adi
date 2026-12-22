@@ -127,16 +127,15 @@ function Conteudo() {
         km: userPos && c.lat !== null && c.lng !== null ? haversineKm(userPos, { lat: c.lat, lng: c.lng }) : null,
       }));
     base.sort((a, b) => {
-      // Com localização do visitante: ordem por distância (Templo Sede entra na mesma regra).
+      // Templo Sede sempre em primeiro; depois, por distância (com localização) ou alfabética.
+      const sedeA = a.c.name.startsWith("Templo Sede") ? 0 : 1;
+      const sedeB = b.c.name.startsWith("Templo Sede") ? 0 : 1;
+      if (sedeA !== sedeB) return sedeA - sedeB;
       if (userPos) {
         if (a.km !== null && b.km !== null && a.km !== b.km) return a.km - b.km;
         if (a.km !== null && b.km === null) return -1;
         if (a.km === null && b.km !== null) return 1;
       }
-      // Sem localização: Templo Sede primeiro, depois alfabética pt-BR.
-      const sedeA = a.c.name.startsWith("Templo Sede") ? 0 : 1;
-      const sedeB = b.c.name.startsWith("Templo Sede") ? 0 : 1;
-      if (sedeA !== sedeB) return sedeA - sedeB;
       return a.c.name.localeCompare(b.c.name, "pt-BR");
     });
     return base;
