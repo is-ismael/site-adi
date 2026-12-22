@@ -72,7 +72,7 @@ function List() {
             </div>
             <div className="flex flex-wrap gap-2">
               {!p.readByName && (
-                <button type="button" onClick={() => profile && run(() => markPrayerRead(p.id, profile), "Marcado como lido.")} className="btn-primary">
+                <button type="button" onClick={() => profile && run(() => markPrayerRead(p.id, profile), "Marcado como lido.")} className="btn-publish">
                   Marcar como lido
                 </button>
               )}

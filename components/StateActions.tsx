@@ -35,9 +35,9 @@ export default function StateActions({
   return (
     <>
       {state === "hidden" ? (
-        <button type="button" disabled={disabled} onClick={() => ask("")} className="btn-primary disabled:opacity-60">Mostrar de novo</button>
+        <button type="button" disabled={disabled} onClick={() => ask("")} className="btn-publish disabled:opacity-60">Mostrar de novo</button>
       ) : (
-        <button type="button" disabled={disabled} onClick={() => ask("hidden")} className="btn-secondary disabled:opacity-60">Ocultar</button>
+        <button type="button" disabled={disabled} onClick={() => ask("hidden")} className="btn-warn disabled:opacity-60">Ocultar</button>
       )}
       {isMaster(profile) && (
         <button type="button" disabled={disabled} onClick={() => ask("deleted")} className="btn-danger disabled:opacity-60">Excluir</button>

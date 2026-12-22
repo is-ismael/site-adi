@@ -258,14 +258,14 @@ function Manager() {
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Gerar link</button>
-          <button type="button" onClick={() => { setInviteOpen(false); setNewLink(""); }} className="btn-secondary">Fechar</button>
+          <button type="button" onClick={() => { setInviteOpen(false); setNewLink(""); }} className="btn-neutral">Fechar</button>
         </div>
         {newLink && (
           <div className="flex flex-col gap-2">
             <p className="break-all rounded-[10px] border border-line bg-white p-3">{newLink}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => copy(newLink)} className="btn-secondary">Copiar link</button>
-              <a href={whatsappUrl(newLink)} target="_blank" rel="noopener noreferrer" className="btn-secondary">Enviar pelo WhatsApp</a>
+              <button type="button" onClick={() => copy(newLink)} className="btn-copy">Copiar link</button>
+              <a href={whatsappUrl(newLink)} target="_blank" rel="noopener noreferrer" className="btn-send">Enviar pelo WhatsApp</a>
             </div>
           </div>
         )}
@@ -284,9 +284,9 @@ function Manager() {
               <p>Vale até {fmt(i.expiresAt)}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => copy(inviteLink(i.id))} className="btn-secondary">Copiar link</button>
-              <a href={whatsappUrl(inviteLink(i.id))} target="_blank" rel="noopener noreferrer" className="btn-secondary">Enviar pelo WhatsApp</a>
-              <button type="button" onClick={() => onCancelInvite(i.id)} className="btn-danger">Cancelar</button>
+              <button type="button" onClick={() => copy(inviteLink(i.id))} className="btn-copy">Copiar link</button>
+              <a href={whatsappUrl(inviteLink(i.id))} target="_blank" rel="noopener noreferrer" className="btn-send">Enviar pelo WhatsApp</a>
+              <button type="button" onClick={() => onCancelInvite(i.id)} className="btn-warn">Cancelar</button>
             </div>
           </li>
         ))}
@@ -303,8 +303,8 @@ function Manager() {
               <p className="text-sm">{fmt(h.createdAt)}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => resetPassword(h.email)} className="btn-secondary">Enviar link de nova senha</button>
-              <button type="button" onClick={() => concludeHelp(h.id)} className="btn-danger">Concluir</button>
+              <button type="button" onClick={() => resetPassword(h.email)} className="btn-send">Enviar link de nova senha</button>
+              <button type="button" onClick={() => concludeHelp(h.id)} className="btn-publish">Concluir</button>
             </div>
           </li>
         ))}
@@ -349,7 +349,7 @@ function Manager() {
           )}
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">{busy ? "Salvando..." : "Salvar alterações"}</button>
-            <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
+            <button type="button" onClick={reset} className="btn-neutral">Cancelar</button>
           </div>
         </form>
       )}
@@ -373,11 +373,11 @@ function Manager() {
               ) : canEditUser(profile, p) && (
                 <>
                   <button type="button" onClick={() => startEdit(p)} className="btn-secondary">Editar</button>
-                  <button type="button" onClick={() => resetPassword(p.email)} className="btn-secondary">Enviar link de nova senha</button>
+                  <button type="button" onClick={() => resetPassword(p.email)} className="btn-send">Enviar link de nova senha</button>
                   {p.active ? (
-                    <button type="button" onClick={() => toggleActive(p)} className="btn-secondary">Desativar acesso</button>
+                    <button type="button" onClick={() => toggleActive(p)} className="btn-warn">Desativar acesso</button>
                   ) : (
-                    <button type="button" onClick={() => toggleActive(p)} className="btn-primary">Reativar</button>
+                    <button type="button" onClick={() => toggleActive(p)} className="btn-publish">Reativar</button>
                   )}
                   {master && (
                     <button type="button" onClick={() => onExclude(p)} className="btn-danger">Excluir</button>

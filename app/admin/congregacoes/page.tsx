@@ -227,7 +227,7 @@ function Manager() {
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
             {editId ? "Salvar alterações" : "Cadastrar"}
           </button>
-          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
+          <button type="button" onClick={reset} className="btn-neutral">Cancelar</button>
         </div>
       </form>
         )}

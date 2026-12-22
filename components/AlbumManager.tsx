@@ -125,7 +125,7 @@ export default function AlbumManager() {
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">{editId ? "Salvar alterações" : "Salvar álbum"}</button>
-          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
+          <button type="button" onClick={reset} className="btn-neutral">Cancelar</button>
         </div>
       </form>
         )}
@@ -144,8 +144,8 @@ export default function AlbumManager() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Subir ${a.title}`} className="btn-secondary disabled:opacity-40">↑</button>
-              <button type="button" onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} aria-label={`Descer ${a.title}`} className="btn-secondary disabled:opacity-40">↓</button>
+              <button type="button" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Subir ${a.title}`} className="btn-neutral disabled:opacity-40">↑</button>
+              <button type="button" onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} aria-label={`Descer ${a.title}`} className="btn-neutral disabled:opacity-40">↓</button>
               <button type="button" onClick={() => { scrollToId("area-form"); setEditId(a.id); setTitle(a.title); setUrl(a.url); setMsg(""); setErr(""); }} className="btn-secondary">Editar</button>
               <StateActions
                 state={a.state}

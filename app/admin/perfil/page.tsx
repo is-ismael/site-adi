@@ -143,7 +143,7 @@ function Profile() {
         <input id="apelido" aria-describedby="apelido-ajuda" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} className={input} />
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Salvar</button>
-          <button type="button" onClick={() => { setEditData(false); setNickMsg({ ok: "", error: "" }); }} className="btn-secondary">Cancelar</button>
+          <button type="button" onClick={() => { setEditData(false); setNickMsg({ ok: "", error: "" }); }} className="btn-neutral">Cancelar</button>
         </div>
         <Status {...nickMsg} />
       </form>
@@ -157,7 +157,7 @@ function Profile() {
         <PasswordInput id="senha-confirma" label="Confirmar a nova senha" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">Trocar senha</button>
-          <button type="button" onClick={closePass} className="btn-secondary">Cancelar</button>
+          <button type="button" onClick={closePass} className="btn-neutral">Cancelar</button>
         </div>
         <Status {...passMsg} />
         <p className="text-sm">Não lembra a senha atual? Saia e use &quot;Esqueci minha senha&quot; na tela de login.</p>

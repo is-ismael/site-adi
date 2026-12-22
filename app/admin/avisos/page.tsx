@@ -393,13 +393,13 @@ function Manager() {
           Mostrar data de publicação
         </label>
         <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={busy} onClick={() => save("draft")} className="btn-secondary disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => save("draft")} className="btn-neutral disabled:opacity-60">
             Salvar rascunho
           </button>
-          <button type="submit" disabled={busy} className="btn-primary disabled:opacity-60">
+          <button type="submit" disabled={busy} className="btn-publish disabled:opacity-60">
             {busy ? "Salvando..." : "Publicar"}
           </button>
-          <button type="button" onClick={reset} className="btn-secondary">Cancelar</button>
+          <button type="button" onClick={reset} className="btn-neutral">Cancelar</button>
         </div>
       </form>
         )}
@@ -436,17 +436,17 @@ function Manager() {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => startEdit(n)} className="btn-secondary">Editar</button>
                 {(sit === "rascunho" || sit === "retirado") && (
-                  <button type="button" onClick={() => act(() => publishNotice(n.id, profile!), "Aviso publicado.")} className="btn-primary">Publicar</button>
+                  <button type="button" onClick={() => act(() => publishNotice(n.id, profile!), "Aviso publicado.")} className="btn-publish">Publicar</button>
                 )}
                 {(sit === "no-ar" || sit === "agendado") && (
-                  <button type="button" onClick={() => onArchive(n)} className="btn-secondary">Retirar do ar</button>
+                  <button type="button" onClick={() => onArchive(n)} className="btn-warn">Retirar do ar</button>
                 )}
-                <button type="button" onClick={() => act(() => duplicateNotice(n, profile!), "Rascunho criado.")} className="btn-secondary">Duplicar</button>
+                <button type="button" onClick={() => act(() => duplicateNotice(n, profile!), "Rascunho criado.")} className="btn-copy">Duplicar</button>
                 {ordenaveis.some((x) => x.id === n.id) && (() => {
                   const pos = ordenaveis.findIndex((x) => x.id === n.id);
                   const ant = ordenaveis[pos - 1];
                   const prox = ordenaveis[pos + 1];
-                  const btn = "btn-secondary min-h-11 min-w-11 disabled:opacity-50";
+                  const btn = "btn-neutral min-h-11 min-w-11 disabled:opacity-50";
                   return (
                     <>
                       <button type="button" aria-label={`Subir aviso ${n.title}`} disabled={!ant || ant.pinned !== n.pinned} onClick={() => mover(n, -1)} className={btn}>↑ Subir</button>
