@@ -64,9 +64,10 @@ function IconeCalendario() {
   );
 }
 
-/** Evento: data curta. Comunicado: "há N dias" só com showPublished (RN16). */
+/** Evento: data curta. Comunicado: a data informada; sem ela, "há N dias" só com showPublished (RN16). */
 function meta(it: Item): string {
   if (it.kind === "event") return shortDateBR(it.data.date);
+  if (it.data.eventDate) return shortDateBR(it.data.eventDate);
   return it.data.showPublished ? tempoRelativo(it.data.updatedAt) : "";
 }
 
@@ -130,13 +131,16 @@ export default function NoticeBoard({ photos = [] }: { photos?: Photo[] }) {
     };
   }, []);
 
+  // Evento já anunciado por um aviso no ar não se repete no mural.
+  const anunciados = new Set(avisos.status === "ok" ? avisos.items.flatMap((n) => n.eventIds) : []);
+
   const itens: Item[] = [
     ...(avisos.status === "ok"
       ? avisos.items.map((n): Item => ({ kind: "notice", id: `n-${n.id}`, data: n }))
       : []),
     ...(eventos.status === "ok"
       ? eventos.items
-          .filter((e) => !removidos.includes(e.id))
+          .filter((e) => !removidos.includes(e.id) && !anunciados.has(e.id))
           .map((e): Item => ({ kind: "event", id: `e-${e.id}`, data: e }))
       : []),
   ];

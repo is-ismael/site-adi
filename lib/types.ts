@@ -53,6 +53,8 @@ export interface Notice {
   pinned: boolean;
   showPublished: boolean; // mostra "Publicado …" no mural (RN16)
   imageUrl: string; // "" ou https://… ou /avisos/… (RN16)
+  eventIds: string[]; // eventos vinculados: o mural mostra só o aviso (RN16)
+  eventDate: string; // "AAAA-MM-DD" ou "" (data à direita na lista do mural)
   order: number | null; // menor = aparece antes; null em avisos antigos
   createdBy: string;
   createdByName: string;

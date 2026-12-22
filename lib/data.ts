@@ -246,6 +246,8 @@ function toNotice(id: string, x: DocumentData): Notice {
     pinned: x.pinned === true,
     showPublished: x.showPublished === true,
     imageUrl: x.imageUrl ?? "",
+    eventIds: Array.isArray(x.eventIds) ? (x.eventIds as string[]) : [],
+    eventDate: x.eventDate ?? "",
     order: typeof x.order === "number" ? x.order : null,
     createdBy: x.createdBy ?? "",
     createdByName: x.createdByName ?? "",
@@ -315,6 +317,8 @@ export async function saveNotice(input: NoticeInput, profile: Profile, id?: stri
     pinned: input.pinned === true,
     showPublished: input.showPublished === true,
     imageUrl: (input.imageUrl ?? "").trim(),
+    eventIds: input.eventIds.slice(0, 10),
+    eventDate: input.eventDate,
     ...noticeStamp(profile),
   };
   // Edição por updateDoc: createdBy/createdByName/createdAt ficam como estão.
@@ -355,6 +359,8 @@ export async function duplicateNotice(n: Notice, profile: Profile): Promise<void
       pinned: n.pinned,
       showPublished: n.showPublished,
       imageUrl: n.imageUrl,
+      eventIds: n.eventIds,
+      eventDate: n.eventDate,
     },
     profile,
   );

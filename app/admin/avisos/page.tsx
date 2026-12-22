@@ -10,15 +10,16 @@ import {
   duplicateNotice,
   friendlyError,
   listNoticesForAdmin,
+  listUpcomingEvents,
   publishNotice,
   reorderNotices,
   saveNotice,
   sortNotices,
 } from "@/lib/data";
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
-import { addDaysISO, formatDateBR, todayISO } from "@/lib/dates";
+import { addDaysISO, formatDateBR, shortDateBR, todayISO } from "@/lib/dates";
 import { isAdmin } from "@/lib/permissions";
-import type { Department, Notice } from "@/lib/types";
+import type { Department, EventItem, Notice } from "@/lib/types";
 
 type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado";
 
@@ -47,6 +48,21 @@ function situacao(n: Notice, today: string): Situacao {
   return "no-ar";
 }
 
+type GrupoEvento = { ids: string[]; inicio: string; fim: string; titulo: string; departamento: Department };
+
+/** Junta os dias seguidos de um mesmo evento (um documento por dia) numa só opção. */
+function agrupar(eventos: EventItem[]): GrupoEvento[] {
+  const grupos: GrupoEvento[] = [];
+  for (const e of eventos) {
+    const g = grupos.find((x) => x.titulo === e.title && x.departamento === e.department && addDaysISO(x.fim, 1) === e.date);
+    if (g) {
+      g.ids.push(e.id);
+      g.fim = e.date;
+    } else grupos.push({ ids: [e.id], inicio: e.date, fim: e.date, titulo: e.title, departamento: e.department });
+  }
+  return grupos;
+}
+
 function pad(v: number) {
   return String(v).padStart(2, "0");
 }
@@ -72,6 +88,9 @@ function Manager() {
   const [linkLabel, setLinkLabel] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [endDate, setEndDate] = useState(() => addDaysISO(todayISO(), 7));
+  const [eventIds, setEventIds] = useState<string[]>([]);
+  const [eventDate, setEventDate] = useState("");
+  const [eventos, setEventos] = useState<GrupoEvento[]>([]);
   const [pinned, setPinned] = useState(false);
   const [showPublished, setShowPublished] = useState(false);
   const [msg, setMsg] = useState("");
@@ -82,6 +101,8 @@ function Manager() {
     if (!profile) return;
     try {
       setItems(await listNoticesForAdmin(profile));
+      const proximos = await listUpcomingEvents(91);
+      setEventos(agrupar(proximos.filter((ev) => profile.role === "admin" || ev.department === profile.department)));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -100,6 +121,8 @@ function Manager() {
     setLink("");
     setLinkLabel("");
     setImageUrl("");
+    setEventIds([]);
+    setEventDate("");
     setStartDate(todayISO());
     setEndDate(addDaysISO(todayISO(), 7));
     setPinned(false);
@@ -114,6 +137,8 @@ function Manager() {
     setLink(n.link);
     setLinkLabel(n.linkLabel);
     setImageUrl(n.imageUrl);
+    setEventIds(n.eventIds);
+    setEventDate(n.eventDate);
     setStartDate(n.startDate || todayISO());
     setEndDate(n.endDate);
     setPinned(n.pinned);
@@ -165,7 +190,7 @@ function Manager() {
     }
     setBusy(true);
     try {
-      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished }, profile, editId);
+      await saveNotice({ title, text, department: dept, link: l, linkLabel, imageUrl: img, startDate, endDate, status, pinned, showPublished, eventIds, eventDate }, profile, editId);
       setMsg(status === "draft" ? "Rascunho salvo." : startDate > today ? "Aviso agendado." : "Aviso publicado.");
       reset();
       await load();
@@ -205,6 +230,18 @@ function Manager() {
   function onArchive(n: Notice) {
     if (!window.confirm("Retirar este aviso do ar?")) return;
     act(() => archiveNotice(n.id, profile!), "Aviso retirado do ar.");
+  }
+
+  // Vínculo atual: opção da lista, ou "atual" se o evento já saiu dela.
+  const vinculo = eventIds.length === 0 ? "" : (eventos.find((g) => g.ids.some((i) => eventIds.includes(i)))?.ids[0] ?? "atual");
+
+  function onVincular(valor: string) {
+    if (valor === "atual") return;
+    const g = eventos.find((x) => x.ids[0] === valor);
+    const anterior = eventos.find((x) => x.ids[0] === vinculo);
+    setEventIds(g ? g.ids : []);
+    // Troca a data só se ela veio do evento anterior ou está vazia.
+    if (!eventDate || eventDate === anterior?.inicio) setEventDate(g?.inicio ?? "");
   }
 
   const today = todayISO();
@@ -320,6 +357,23 @@ function Manager() {
         <div className="flex flex-col gap-1">
           <label htmlFor="av-data" className="font-semibold">Mostrar até</label>
           <input id="av-data" type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={input} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="av-evento" className="font-semibold">Evento relacionado (opcional)</label>
+          <select id="av-evento" value={vinculo} onChange={(e) => onVincular(e.target.value)} aria-describedby="av-evento-ajuda" className={input}>
+            <option value="">Nenhum</option>
+            {vinculo === "atual" && <option value="atual">Evento já vinculado</option>}
+            {eventos.map((g) => (
+              <option key={g.ids[0]} value={g.ids[0]}>
+                {shortDateBR(g.inicio)}{g.fim !== g.inicio ? ` a ${shortDateBR(g.fim)}` : ""} · {g.titulo}
+              </option>
+            ))}
+          </select>
+          <p id="av-evento-ajuda" className="text-sm">Enquanto o aviso estiver no ar, o mural mostra só o aviso, sem repetir o evento.</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="av-quando" className="font-semibold">Data na lista do mural (opcional)</label>
+          <input id="av-quando" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} className={input} />
         </div>
         <label className="flex min-h-11 items-center gap-2 font-semibold">
           <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="h-5 w-5" />
