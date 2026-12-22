@@ -30,8 +30,6 @@ export default function OfertasPage() {
         cor="#B45309"
         title="Dízimos e Ofertas"
         text="Que bom que você quer contribuir! Cada dízimo e oferta ajuda a manter a obra de Deus em Itajubá e região."
-        verse="Deus ama ao que dá com alegria."
-        reference="2 Coríntios 9:7"
       />
 
       <div className="mx-auto mt-8 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
