@@ -159,7 +159,7 @@
 .hero {
   position: relative;
   overflow: hidden;
-  height: min(92vh, 820px);
+  height: min(calc(100svh - 64px), 820px);
   min-height: 520px;
   background: var(--brand-navy-a);
   color: #fff;
@@ -204,9 +204,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 1rem 1rem 5rem;
+  justify-content: flex-end;
+  gap: clamp(0.75rem, 2vh, 1.4rem);
+  padding: 1rem 1rem 4.75rem;
   text-align: center;
 }
 .hero-seal {
@@ -270,7 +270,7 @@
 .hero-dots {
   position: absolute;
   left: 50%;
-  bottom: 4.2rem;
+  bottom: 1.25rem;
   transform: translateX(-50%);
   display: flex;
   gap: 0.25rem;
@@ -492,7 +492,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 0.5rem;
+  margin-top: clamp(0.5rem, 3vh, 2rem);
   line-height: 1.35;
   opacity: 0;
   animation: word-in 0.8s ease-out 2.1s forwards;

@@ -104,10 +104,10 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-linear-to-b from-navy/95 to-navy-2/95 text-white shadow-lg backdrop-blur-md paisagem:max-h-svh paisagem:overflow-y-auto">
-      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-0 px-3 py-3 paisagem:py-1 lg:flex-nowrap lg:py-2 lg:px-4 xl:gap-x-6 xl:px-6">
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-0 px-3 py-3 paisagem:py-1 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-2 lg:px-4 xl:gap-x-4 xl:px-6">
         <Link
           href="/"
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+          className="flex min-w-0 flex-1 items-center gap-3 lg:justify-self-start lg:gap-2 xl:gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
         >
           <img
             src={asset("/logoADI.png")}
@@ -117,11 +117,16 @@ export default function Header() {
             className="h-10 w-10 shrink-0 paisagem:h-8 paisagem:w-8 lg:h-11 lg:w-11 lg:paisagem:h-10 lg:paisagem:w-10"
           />
           <span className="min-w-0">
-            <span className="font-title block truncate text-base leading-tight font-bold sm:text-lg">
-              <span className="min-[480px]:hidden lg:inline xl:hidden">AD Itajubá - Missão</span>
-              <span className="hidden min-[480px]:inline lg:hidden xl:inline">{siteConfig.churchName}</span>
+            <span className="font-title block truncate text-base leading-tight font-bold sm:text-lg lg:text-sm xl:text-base 2xl:text-lg">
+              <span className="min-[480px]:hidden">AD Itajubá - Missão</span>
+              <span className="hidden min-[480px]:inline lg:hidden 2xl:inline">{siteConfig.churchName}</span>
+              {/* Com o menu no centro, o nome vai em duas linhas até sobrar espaço (1536 px). */}
+              <span className="hidden lg:block 2xl:hidden">
+                <span className="block">Assembleia de Deus</span>
+                de Itajubá - Missão
+              </span>
             </span>
-            <span className="hidden truncate text-xs leading-snug text-white/80 xl:block">
+            <span className="hidden truncate text-xs leading-snug text-white/80 2xl:block">
               {siteConfig.slogan}
             </span>
           </span>
@@ -193,7 +198,7 @@ export default function Header() {
 
         <div
           ref={authRef}
-          className={`order-last flex w-full flex-col gap-2 bg-navy px-2 pb-3 lg:order-none lg:flex lg:w-auto lg:shrink-0 lg:flex-row lg:items-center lg:bg-transparent lg:p-0 ${
+          className={`order-last flex w-full flex-col gap-2 bg-navy px-2 pb-3 lg:order-none lg:flex lg:w-auto lg:justify-self-end lg:flex-row lg:items-center lg:bg-transparent lg:p-0 ${
             open ? "flex" : "hidden"
           }`}
         >

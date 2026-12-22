@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export type Photo = { src: string; caption: string };
+export type Photo = { src: string; caption: string; thumb: string };
 
 const EXT = /\.(jpe?g|png|webp|svg)$/i;
 
@@ -29,6 +29,8 @@ export function listPhotos(): Photo[] {
   const chosen = real.length > 0 ? real : files;
   return chosen.map((f) => ({
     src: `/fotos/${f}`,
+    // Miniatura gerada por scripts/miniaturas.ps1; sem ela, vai a foto original.
+    thumb: fs.existsSync(path.join(dir, "mini", f)) ? `/fotos/mini/${f}` : `/fotos/${f}`,
     caption: f.toLowerCase().startsWith("exemplo") ? "Foto de exemplo" : toCaption(f),
   }));
 }

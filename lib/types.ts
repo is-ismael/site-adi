@@ -45,6 +45,14 @@ export type CongregationInput = Omit<Congregation, "id" | "updatedBy" | "updated
 
 export type NoticeStatus = "draft" | "published" | "archived";
 
+/** Álbum público do Google Fotos (coleção `albums`). */
+export interface Album {
+  id: string;
+  title: string;
+  url: string;
+  order: number;
+}
+
 export type NoticeIconId = "alfinete" | "calendario" | "megafone" | "estrela" | "coracao" | "atencao";
 
 export interface Notice {

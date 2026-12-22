@@ -13,6 +13,8 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
   const [hidden, setHidden] = useState(false);
   const touchX = useRef<number | null>(null);
   const count = photos.length;
+  const [reach, setReach] = useState(1); // maior foto já pedida ao servidor
+  if (active + 1 > reach) setReach(active + 1);
 
   const go = useCallback((i: number) => setActive(((i % count) + count) % count), [count]);
 
@@ -46,13 +48,16 @@ export default function HeroSlideshow({ photos }: { photos: Photo[] }) {
     >
       {photos.map((p, i) => (
         <div key={p.src} className={`hero-slide${i === active ? " is-active" : ""}`} aria-hidden={i !== active}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={asset(p.src)}
-            alt={p.caption}
-            loading={i === 0 ? "eager" : "lazy"}
-            className={`hero-img ${i % 2 === 0 ? "kb-a" : "kb-b"}`}
-          />
+          {i <= reach && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={asset(p.src)}
+              alt={p.caption}
+              fetchPriority={i === 0 ? "high" : "low"}
+              decoding="async"
+              className={`hero-img ${i % 2 === 0 ? "kb-a" : "kb-b"}`}
+            />
+          )}
         </div>
       ))}
       <div className="hero-overlay" />

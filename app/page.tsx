@@ -14,7 +14,7 @@ const cards = [
   { title: "Calendário", desc: "Cultos e eventos de cada dia", href: "/calendario", icon: ICONS.calendario, bg: "#DBEAFE", cor: "#1D4ED8" },
   { title: "Congregações", desc: "A igreja mais perto de você", href: "/congregacoes", icon: ICONS.congregacoes, bg: "#DCFCE7", cor: "#15803D" },
   { title: "Pedidos de oração", desc: "Envie seu pedido anônimo", href: "/pedidos", icon: ICONS.pedidos, bg: "#EDE9FE", cor: "#6D28D9" },
-  { title: "Dízimos e ofertas", desc: "Chave PIX e dados bancários", href: "/ofertas", icon: ICONS.ofertas, bg: "#FEF3C7", cor: "#B45309" },
+  { title: "Dízimos e ofertas", desc: "Contribua pela chave PIX", href: "/ofertas", icon: ICONS.ofertas, bg: "#FEF3C7", cor: "#B45309" },
 ];
 
 export default function HomePage() {

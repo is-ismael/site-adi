@@ -29,6 +29,7 @@ import {
 } from "firebase/firestore";
 import { getAuthClient, getDb } from "./firebase";
 import type {
+  Album,
   Congregation,
   CongregationInput,
   Department,
@@ -205,6 +206,34 @@ export async function saveCongregation(input: CongregationInput, uid: string, id
 
 export async function deleteCongregation(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "congregations", id));
+}
+
+export async function listAlbums(): Promise<Album[]> {
+  const snap = await getDocs(collection(getDb(), "albums"));
+  return snap.docs
+    .map((d) => {
+      const x = d.data();
+      return { id: d.id, title: String(x.title), url: String(x.url), order: typeof x.order === "number" ? x.order : 0 };
+    })
+    .sort((a, b) => a.order - b.order);
+}
+
+export async function saveAlbum(input: Omit<Album, "id">, uid: string, id?: string): Promise<void> {
+  const data = { title: input.title.trim(), url: input.url.trim(), order: input.order, updatedBy: uid, updatedAt: serverTimestamp() };
+  if (id) await setDoc(doc(getDb(), "albums", id), data);
+  else await addDoc(collection(getDb(), "albums"), data);
+}
+
+/** Grava o `order` de vários álbuns de uma vez. */
+export async function reorderAlbums(updates: { id: string; order: number }[], uid: string): Promise<void> {
+  const db = getDb();
+  const batch = writeBatch(db);
+  for (const u of updates) batch.update(doc(db, "albums", u.id), { order: u.order, updatedBy: uid, updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+export async function deleteAlbum(id: string): Promise<void> {
+  await deleteDoc(doc(getDb(), "albums", id));
 }
 
 /** Busca coordenadas no Nominatim (uma consulta por chamada). null = não achou. */

@@ -42,6 +42,18 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // Álbum do Google Fotos: só links de compartilhamento do próprio Google.
+    function validAlbum(d) {
+      return d.keys().hasOnly(['title', 'url', 'order', 'updatedBy', 'updatedAt'])
+        && d.keys().hasAll(['title', 'url', 'order', 'updatedBy', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 60
+        && d.url is string && d.url.size() <= 300
+        && d.url.matches('^https://(photos[.]app[.]goo[.]gl/[A-Za-z0-9_-]+|photos[.]google[.]com/share/[A-Za-z0-9_?=&%.-]+)$')
+        && d.order is number
+        && d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+
     // Aviso do mural (RN16). endDate é texto AAAA-MM-DD (o limite de 90 dias é conferido na tela).
     function validNotice(d) {
       return d.keys().hasOnly(['title', 'text', 'department', 'link', 'linkLabel', 'startDate', 'endDate', 'status', 'pinned', 'showPublished', 'imageUrl', 'eventIds', 'eventDate', 'icon', 'order', 'createdBy', 'createdByName', 'createdAt', 'updatedBy', 'updatedByName', 'updatedAt'])
@@ -108,6 +120,12 @@ service cloud.firestore {
     match /congregations/{id} {
       allow read: if true;
       allow create, update: if isAdmin() && validCongregation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /albums/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validAlbum(request.resource.data);
       allow delete: if isAdmin();
     }
 

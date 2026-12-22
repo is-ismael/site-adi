@@ -21,6 +21,7 @@ function Panel() {
   const cards = [
     { href: "/calendario", title: "Eventos", text: "Cadastre e edite eventos no calendário.", show: true },
     { href: "/admin/avisos", title: "Avisos", text: "Publique avisos no mural da página inicial.", show: true },
+    { href: "/admin/albuns", title: "Álbuns de fotos", text: "Escolha os álbuns do Google Fotos da página inicial.", show: admin },
     { href: "/admin/congregacoes", title: "Congregações", text: "Gerencie as congregações.", show: admin },
     { href: "/admin/pedidos", title: "Pedidos de oração", text: "Leia os pedidos recebidos.", show: admin },
     { href: "/admin/usuarios", title: "Usuários", text: "Crie e gerencie contas de acesso.", show: admin },

@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { listAlbums } from "@/lib/data";
 
-export type Album = { title: string; url: string; photos: string[] };
+/** Fotos lidas na publicação do site (lib/albums.json). */
+export type AlbumPhotos = { title: string; url: string; photos: string[] };
 
 const INTERVAL = 4500;
-const SIZE = "=w800-h600-c"; // recorte 4:3 feito pelo Google
+const SIZE = "=w480-h360-c-rw"; // miniatura 4:3 em WebP, cerca de 35 KB
 
-function AlbumCard({ album, delay, className }: { album: Album; delay: number; className: string }) {
+function AlbumCard({ album, delay, className }: { album: AlbumPhotos; delay: number; className: string }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(false);
   const [index, setIndex] = useState(0);
@@ -33,9 +35,9 @@ function AlbumCard({ album, delay, className }: { album: Album; delay: number; c
     return () => window.clearTimeout(id);
   }, [visible, count, delay]);
 
-  // Carrega só a foto atual, a anterior (que está sumindo) e a próxima.
+  // Carrega só a foto atual; com o cartão na tela, também a anterior (que está sumindo) e a próxima.
   const current = count ? index % count : 0;
-  const near = count ? [...new Set([(current + count - 1) % count, current, (current + 1) % count])] : [];
+  const near = !count ? [] : visible ? [...new Set([(current + count - 1) % count, current, (current + 1) % count])] : [current];
 
   return (
     <a
@@ -51,6 +53,8 @@ function AlbumCard({ album, delay, className }: { album: Album; delay: number; c
           src={photos[i] + SIZE}
           alt=""
           loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           referrerPolicy="no-referrer"
           onError={() => setBroken((b) => [...b, photos[i]])}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 motion-reduce:transition-none ${i === current ? "opacity-100" : "opacity-0"}`}
@@ -67,9 +71,16 @@ function AlbumCard({ album, delay, className }: { album: Album; delay: number; c
   );
 }
 
-/** Álbuns do Google Fotos, com as fotos passando. A lista vem de lib/albums.json. */
-export default function AlbumGrid({ albums }: { albums: Album[] }) {
-  const list = albums.filter((a) => a.photos.length > 0);
+/** Álbuns do Google Fotos. A lista vem do banco (painel); as fotos, de lib/albums.json. */
+export default function AlbumGrid({ albums }: { albums: AlbumPhotos[] }) {
+  const [list, setList] = useState(albums);
+
+  useEffect(() => {
+    listAlbums()
+      .then((docs) => setList(docs.map((d) => ({ title: d.title, url: d.url, photos: albums.find((a) => a.url === d.url)?.photos ?? [] }))))
+      .catch(() => {}); // sem banco, fica a lista da publicação
+  }, [albums]);
+
   if (list.length === 0) return null;
   const width =
     list.length === 1

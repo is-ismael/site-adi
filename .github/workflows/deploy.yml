@@ -24,6 +24,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Lê as fotos dos álbuns cadastrados no painel. Se falhar, publica com as já salvas.
+      - run: node scripts/albuns.mjs
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
