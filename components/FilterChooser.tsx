@@ -28,7 +28,6 @@ export default function FilterChooser({
 }) {
   return (
     <Modal open={open} center title="O que você quer ver?" onClose={onClose}>
-      <p className="mb-4 text-base text-slate-600">Toque em um grupo. Dá para trocar depois, nos botões do alto da tela.</p>
       <div className="grid grid-cols-2 gap-3">
         {FILTER_DEPARTMENTS.map((d) => {
           const c = DEPT_COLORS[d];
