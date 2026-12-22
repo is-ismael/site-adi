@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LiveIcon from "./LiveIcon";
 import Modal from "./Modal";
 import { useAuth } from "./AuthProvider";
 import { canManageDepartment } from "@/lib/permissions";
@@ -83,10 +84,19 @@ export default function EventDetails({ event, onClose, onEdit, onDeleted }: Prop
         <div className="flex flex-col gap-3">
           <h3 className="break-words text-xl font-bold text-slate-900">{event.title}</h3>
           <dl className="flex flex-col gap-3">
-          <Field label="Departamento">{deptLabel(event.department)}</Field>
+          <Field label="Departamento">
+            {deptLabel(event.department)}
+            {event.sede && " · Sede"}
+          </Field>
           <Field label="Local">{event.location}</Field>
           <Field label="Data">{formatDateBR(event.date)}</Field>
           <Field label="Horário">{event.time || "A confirmar"}</Field>
+          {event.live && (
+            <Field label="Transmissão">
+              <LiveIcon decorative className="mr-1.5 inline-block h-4 w-4 align-[-2px]" />
+              Ao vivo no YouTube
+            </Field>
+          )}
           <Field label="Descrição">
             <span className="whitespace-pre-wrap">{event.description || "Sem descrição."}</span>
           </Field>

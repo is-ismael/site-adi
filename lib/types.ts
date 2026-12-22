@@ -1,13 +1,18 @@
 export type Department = "UFADI" | "UVADI" | "UMADI" | "UCADI" | "GERAL" | "LOCAL";
 
+// Eventos aceitam também "SEDE" (cultos de terça e domingo); perfis e avisos não.
+export type EventDepartment = Department | "SEDE";
+
 export interface EventItem {
   id: string;
   title: string;
-  department: Department;
+  department: EventDepartment;
   date: string; // "AAAA-MM-DD"
   time: string; // "HH:mm" ou "" (a confirmar)
   location: string;
   description: string;
+  live: boolean; // vai ter transmissão ao vivo
+  sede: boolean; // aparece também no filtro Sede (a cor continua a do departamento)
   updatedBy: string;
   updatedAt: Date | null;
 }

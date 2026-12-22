@@ -9,7 +9,7 @@ import { listActiveNotices, listUpcomingEvents } from "@/lib/data";
 import { shortDateBR } from "@/lib/dates";
 import { DEPT_COLORS, deptLabel } from "@/lib/departments";
 import type { Photo } from "@/lib/photos";
-import type { Department, EventItem, Notice } from "@/lib/types";
+import type { EventDepartment, EventItem, Notice } from "@/lib/types";
 
 type Estado<T> = { status: "loading" } | { status: "ok"; items: T[] } | { status: "error" };
 
@@ -33,7 +33,7 @@ function tempoRelativo(d: Date | null, agora: Date = new Date()): string {
   return sem === 1 ? "há 1 semana" : `há ${sem} semanas`;
 }
 
-function Selo({ dep }: { dep: Department | null }) {
+function Selo({ dep }: { dep: EventDepartment | null }) {
   const base =
     "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-900";
   if (!dep) return <span className={`${base} border-slate-300 bg-slate-100`}>Geral</span>;

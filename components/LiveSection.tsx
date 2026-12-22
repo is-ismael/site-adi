@@ -1,3 +1,4 @@
+import NextLive from "./NextLive";
 import { siteConfig } from "@/lib/site-config";
 
 /** Faixa "Assista ao vivo" (§3, item 6). Sem estado: não precisa de "use client". */
@@ -26,6 +27,7 @@ export default function LiveSection() {
             Assista o culto ao vivo
           </h2>
           <p className="mt-2 text-base sm:text-lg">{siteConfig.live.schedule}</p>
+          <NextLive />
         </div>
 
         <a

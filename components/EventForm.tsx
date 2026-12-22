@@ -3,10 +3,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import Modal from "./Modal";
 import { useAuth } from "./AuthProvider";
-import { DEPARTMENTS, deptLabel } from "@/lib/departments";
+import { EVENT_DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { friendlyError, listCongregations, saveEvent } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
-import type { Department, EventInput, EventItem } from "@/lib/types";
+import type { EventDepartment, EventInput, EventItem } from "@/lib/types";
 
 interface Props {
   open: boolean;
@@ -38,12 +38,14 @@ function FormBody({ event, onClose, onSaved }: Props) {
   const uid = useId();
   const isLeader = profile?.role === "leader";
   const [title, setTitle] = useState(event?.title ?? "");
-  const [department, setDepartment] = useState<Department>(
+  const [department, setDepartment] = useState<EventDepartment>(
     event?.department ?? (isLeader && profile?.department ? profile.department : "UFADI"),
   );
   const [date, setDate] = useState(event?.date ?? todayISO());
   const [time, setTime] = useState(event?.time ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
+  const [live, setLive] = useState(event?.live ?? false);
+  const [sede, setSede] = useState(event?.sede ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Local: nome de congregação ou OTHER; null = carregando.
@@ -82,7 +84,7 @@ function FormBody({ event, onClose, onSaved }: Props) {
     const d = description.trim();
     let msg = "";
     if (!t || t.length > 80) msg = "Informe o título (até 80 caracteres).";
-    else if (!DEPARTMENTS.includes(department)) msg = "Escolha o departamento.";
+    else if (!EVENT_DEPARTMENTS.includes(department)) msg = "Escolha o departamento.";
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) msg = "Informe a data.";
     else if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) msg = "Informe o horário (HH:mm) ou deixe em branco.";
     else if (!l) msg = usingOther ? "Informe o local (até 120 caracteres)." : "Escolha o local.";
@@ -92,7 +94,7 @@ function FormBody({ event, onClose, onSaved }: Props) {
       setError(msg);
       return;
     }
-    const input: EventInput = { title: t, department, date, time, location: l, description: d };
+    const input: EventInput = { title: t, department, date, time, location: l, description: d, live, sede: sede && department !== "SEDE" };
     setSaving(true);
     setError("");
     try {
@@ -127,9 +129,9 @@ function FormBody({ event, onClose, onSaved }: Props) {
             className={field}
             value={department}
             disabled={isLeader}
-            onChange={(e) => setDepartment(e.target.value as Department)}
+            onChange={(e) => setDepartment(e.target.value as EventDepartment)}
           >
-            {DEPARTMENTS.map((d) => (
+            {EVENT_DEPARTMENTS.map((d) => (
               <option key={d} value={d}>{deptLabel(d)}</option>
             ))}
           </select>
@@ -193,6 +195,16 @@ function FormBody({ event, onClose, onSaved }: Props) {
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+        <label className="flex min-h-11 items-center gap-3 text-base text-slate-800">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={live} onChange={(e) => setLive(e.target.checked)} />
+          Vai ter transmissão ao vivo
+        </label>
+        {department !== "SEDE" && (
+          <label className="flex min-h-11 items-center gap-3 text-base text-slate-800">
+            <input type="checkbox" className="h-5 w-5 shrink-0" checked={sede} onChange={(e) => setSede(e.target.checked)} />
+            Mostrar também em Sede
+          </label>
+        )}
         {error && (
           <p role="alert" className="text-sm font-bold text-red-700">
             {error}

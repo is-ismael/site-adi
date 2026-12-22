@@ -1,5 +1,6 @@
 "use client";
 
+import LiveIcon from "./LiveIcon";
 import { DEPT_COLORS } from "@/lib/departments";
 import type { EventItem } from "@/lib/types";
 
@@ -17,6 +18,7 @@ export default function EventCard({ event, onOpen }: { event: EventItem; onOpen:
         lang="pt-BR"
         className="line-clamp-3 hyphens-auto [overflow-wrap:anywhere] text-[10px] font-bold leading-[1.15] text-slate-900 lg:text-xs lg:leading-tight lg:tracking-tight"
       >
+        {event.live && <LiveIcon className="mr-0.5 inline-block h-2.5 w-2.5 align-[-1px] lg:h-3 lg:w-3" />}
         {event.title}
       </span>
     </button>

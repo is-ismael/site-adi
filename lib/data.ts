@@ -94,6 +94,22 @@ export function friendlyError(e: unknown): string {
 
 // ---------- Eventos ----------
 
+function toEvent(id: string, x: DocumentData): EventItem {
+  return {
+    id,
+    title: x.title,
+    department: x.department,
+    date: x.date,
+    time: x.time,
+    location: x.location,
+    description: x.description ?? "",
+    live: x.live === true,
+    sede: x.sede === true,
+    updatedBy: x.updatedBy,
+    updatedAt: toDate(x.updatedAt),
+  };
+}
+
 export async function listEventsByYear(year: number): Promise<EventItem[]> {
   const q = query(
     collection(getDb(), "events"),
@@ -102,20 +118,7 @@ export async function listEventsByYear(year: number): Promise<EventItem[]> {
     orderBy("date"),
   );
   const snap = await getDocs(q);
-  const items = snap.docs.map((d) => {
-    const x = d.data();
-    return {
-      id: d.id,
-      title: x.title,
-      department: x.department,
-      date: x.date,
-      time: x.time,
-      location: x.location,
-      description: x.description ?? "",
-      updatedBy: x.updatedBy,
-      updatedAt: toDate(x.updatedAt),
-    } as EventItem;
-  });
+  const items = snap.docs.map((d) => toEvent(d.id, d.data()));
   // Ordena por data e horário no cliente (evita índice composto).
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
@@ -128,6 +131,9 @@ export async function saveEvent(input: EventInput, uid: string, id?: string): Pr
     time: input.time,
     location: input.location.trim(),
     description: (input.description ?? "").trim(),
+    // Gravados só quando verdadeiros.
+    ...(input.live ? { live: true } : {}),
+    ...(input.sede && input.department !== "SEDE" ? { sede: true } : {}),
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   };
@@ -151,20 +157,7 @@ export async function listUpcomingEvents(days = 7): Promise<EventItem[]> {
   );
   const snap = await getDocs(q);
   return snap.docs
-    .map((d) => {
-      const x = d.data();
-      return {
-        id: d.id,
-        title: x.title,
-        department: x.department,
-        date: x.date,
-        time: x.time,
-        location: x.location,
-        description: x.description ?? "",
-        updatedBy: x.updatedBy,
-        updatedAt: toDate(x.updatedAt),
-      } as EventItem;
-    })
+    .map((d) => toEvent(d.id, d.data()))
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 

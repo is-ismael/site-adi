@@ -91,6 +91,16 @@ export default function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="card mx-auto flex max-w-md flex-col gap-4 p-6">
       <h1 className="text-2xl font-bold">Login</h1>
+      <p className="flex items-center gap-3 rounded-[10px] border border-blue-200 bg-blue-50 p-3 text-slate-900">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-brand">
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+        <span>
+          <strong className="block">Área de acesso para líderes</strong>
+          <span className="text-sm">Para ver o calendário e os avisos não é preciso entrar.</span>
+        </span>
+      </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="login-email" className="font-semibold">E-mail</label>
         <input

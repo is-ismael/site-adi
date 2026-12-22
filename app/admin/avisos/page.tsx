@@ -19,7 +19,7 @@ import {
 import { DEPARTMENTS, deptLabel } from "@/lib/departments";
 import { addDaysISO, formatDateBR, shortDateBR, todayISO } from "@/lib/dates";
 import { isAdmin } from "@/lib/permissions";
-import type { Department, EventItem, Notice } from "@/lib/types";
+import type { Department, EventDepartment, EventItem, Notice } from "@/lib/types";
 
 type Situacao = "rascunho" | "agendado" | "no-ar" | "encerrado" | "retirado";
 
@@ -48,7 +48,7 @@ function situacao(n: Notice, today: string): Situacao {
   return "no-ar";
 }
 
-type GrupoEvento = { ids: string[]; inicio: string; fim: string; titulo: string; departamento: Department };
+type GrupoEvento = { ids: string[]; inicio: string; fim: string; titulo: string; departamento: EventDepartment };
 
 /** Junta os dias seguidos de um mesmo evento (um documento por dia) numa só opção. */
 function agrupar(eventos: EventItem[]): GrupoEvento[] {

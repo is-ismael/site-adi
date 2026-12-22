@@ -9,9 +9,12 @@ import MonthEventList from "./MonthEventList";
 import { friendlyError, listEventsByYear } from "@/lib/data";
 import { MONTHS, WEEKDAYS, currentMonthIndex, maxMonthIndex, monthCells, todayISO } from "@/lib/dates";
 import { DEPT_COLORS, FILTER_DEPARTMENTS, deptLabel } from "@/lib/departments";
-import type { Department, EventItem } from "@/lib/types";
+import type { EventDepartment, EventItem } from "@/lib/types";
 
-type Filter = "Todos" | Department;
+type Filter = "Todos" | EventDepartment;
+
+// "Sede" reúne os eventos do departamento e os marcados para aparecer nele.
+const inFilter = (ev: EventItem, f: Filter) => f === "Todos" || ev.department === f || (f === "SEDE" && ev.sede);
 
 const MIN_MONTH = 2026 * 12; // janeiro de 2026
 const STEP = 4; // meses acrescentados a cada vez (par: mantém ímpares à esquerda no desktop)
@@ -178,7 +181,7 @@ export default function CalendarView() {
   const byDay = useMemo(() => {
     const map: Record<string, EventItem[]> = {};
     for (const ev of events ?? []) {
-      if (filter !== "Todos" && ev.department !== filter) continue;
+      if (!inFilter(ev, filter)) continue;
       (map[ev.date] ??= []).push(ev);
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.time.localeCompare(b.time));
@@ -189,7 +192,7 @@ export default function CalendarView() {
   const byMonth = useMemo(() => {
     const map: Record<string, EventItem[]> = {};
     for (const ev of events ?? []) {
-      if (filter !== "Todos" && ev.department !== filter) continue;
+      if (!inFilter(ev, filter)) continue;
       (map[ev.date.slice(0, 7)] ??= []).push(ev);
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
