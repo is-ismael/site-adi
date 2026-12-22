@@ -21,7 +21,11 @@ export default function PedidosPage() {
         reference="1 Pedro 5:7"
       />
 
-      <ul className="mx-auto mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
+      <section className="card mx-auto mt-8 max-w-2xl p-6">
+        <PrayerForm />
+      </section>
+
+      <ul className="mx-auto mt-4 grid max-w-2xl gap-3 sm:grid-cols-3">
         {GARANTIAS.map((g) => (
           <li key={g.text} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold sm:flex-col sm:text-center">
             <span className="text-violet-700">
@@ -31,10 +35,6 @@ export default function PedidosPage() {
           </li>
         ))}
       </ul>
-
-      <section className="card mx-auto mt-4 max-w-2xl p-6">
-        <PrayerForm />
-      </section>
     </div>
   );
 }
