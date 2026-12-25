@@ -126,10 +126,12 @@ export default function LoginForm() {
           className="rounded-[10px] border border-line px-3"
         />
       </div>
+      {/* "new-password" pede ao navegador para não preencher a senha salva: só o e-mail vem pronto. */}
       <PasswordInput
         id="login-senha"
+        name="senha-acesso"
         label="Senha"
-        autoComplete="current-password"
+        autoComplete="new-password"
         required
         value={password}
         onChange={(e) => setPassword(e.target.value)}
